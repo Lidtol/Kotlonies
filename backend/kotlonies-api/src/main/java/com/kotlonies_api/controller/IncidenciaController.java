@@ -2,7 +2,13 @@ package com.kotlonies_api.controller;
 
 import com.kotlonies_api.dto.IncidenciaRequest;
 import com.kotlonies_api.dto.IncidenciaResponse;
+import com.kotlonies_api.model.EstadoIncidencia;
+import com.kotlonies_api.model.PrioridadIncidencia;
 import com.kotlonies_api.service.IncidenciaService;
+import com.kotlonies_api.dto.PaginaResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.data.domain.Pageable;
+
 
 import jakarta.validation.Valid;
 
@@ -11,7 +17,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/incidencias")
@@ -23,10 +28,23 @@ public class IncidenciaController {
         this.incidenciaService = incidenciaService;
     }
 
+    // Filtros opcionales: ?estado=ABIERTA&prioridad=ALTA&colonyId=3.
+    // Con ?page= o ?size= devuelve una PaginaResponse; sin ellos, un array.
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'CUIDADOR', 'CONSULTA')")
-    public ResponseEntity<List<IncidenciaResponse>> findAll() {
-        return ResponseEntity.ok(incidenciaService.findAll());
+    public ResponseEntity<?> findAll(
+        @RequestParam(required = false) EstadoIncidencia estado,
+        @RequestParam(required = false) PrioridadIncidencia prioridad,
+        @RequestParam(required = false) Long colonyId,
+        Pageable pageable,
+        HttpServletRequest request
+    ) {
+        if (Paginacion.solicitada(request)) {
+            return ResponseEntity.ok(PaginaResponse.de(
+                incidenciaService.buscar(estado, prioridad, colonyId, pageable)));
+        }
+        return ResponseEntity.ok(
+            incidenciaService.buscar(estado, prioridad, colonyId, pageable.getSort()));
     }
 
     @GetMapping("/{id}")
