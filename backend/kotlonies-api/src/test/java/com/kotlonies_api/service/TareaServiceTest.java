@@ -11,6 +11,12 @@ import com.kotlonies_api.repository.CatRepository;
 import com.kotlonies_api.repository.ColonyRepository;
 import com.kotlonies_api.repository.TareaRepository;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+
+import static org.mockito.ArgumentMatchers.eq;
+
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -63,7 +69,7 @@ class TareaServiceTest {
         tarea2.setFechaHora(segunda);
         tarea2.setEstado(EstadoTarea.COMPLETADA);
 
-        when(tareaRepository.findAllByOrderByFechaHoraAsc()).thenReturn(List.of(tarea1, tarea2));
+        when(tareaRepository.findAll(ArgumentMatchers.<Specification<Tarea>>any(), eq(Sort.by("fechaHora").and(Sort.by("id"))))).thenReturn(List.of(tarea1, tarea2));
 
         List<TareaResponse> resultado = tareaService.findAll();
 
@@ -72,7 +78,7 @@ class TareaServiceTest {
         assertEquals("Visita", resultado.get(1).titulo());
         assertEquals(primera, resultado.get(0).fechaHora());
 
-        verify(tareaRepository).findAllByOrderByFechaHoraAsc();
+        verify(tareaRepository).findAll(ArgumentMatchers.<Specification<Tarea>>any(), eq(Sort.by("fechaHora").and(Sort.by("id"))));
     }
 
     @Test

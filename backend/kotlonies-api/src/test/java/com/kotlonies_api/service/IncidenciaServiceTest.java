@@ -12,6 +12,12 @@ import com.kotlonies_api.repository.CatRepository;
 import com.kotlonies_api.repository.ColonyRepository;
 import com.kotlonies_api.repository.IncidenciaRepository;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+
+import static org.mockito.ArgumentMatchers.eq;
+
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -60,7 +66,7 @@ class IncidenciaServiceTest {
         segunda.setPrioridad(PrioridadIncidencia.MEDIA);
         segunda.setEstado(EstadoIncidencia.EN_PROCESO);
 
-        when(incidenciaRepository.findAll()).thenReturn(List.of(primera, segunda));
+        when(incidenciaRepository.findAll(ArgumentMatchers.<Specification<Incidencia>>any(), eq(Sort.by("id")))).thenReturn(List.of(primera, segunda));
 
         List<IncidenciaResponse> resultado = incidenciaService.findAll();
 
@@ -68,7 +74,7 @@ class IncidenciaServiceTest {
         assertEquals("Vacunación", resultado.get(0).titulo());
         assertEquals("Comida", resultado.get(1).titulo());
 
-        verify(incidenciaRepository).findAll();
+        verify(incidenciaRepository).findAll(ArgumentMatchers.<Specification<Incidencia>>any(), eq(Sort.by("id")));
     }
 
     @Test

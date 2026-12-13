@@ -11,10 +11,14 @@ import com.kotlonies_api.model.Tarea;
 import com.kotlonies_api.repository.CatRepository;
 import com.kotlonies_api.repository.ColonyRepository;
 import com.kotlonies_api.repository.TareaRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class TareaService {
@@ -33,12 +37,33 @@ public class TareaService {
         this.colonyRepository = colonyRepository;
     }
 
+    // Por defecto, de la más próxima a la más lejana (igual que antes).
+    private static final Sort ORDEN_POR_DEFECTO = Sort.by("fechaHora").and(Sort.by("id"));
+    private static final Set<String> ORDENABLES = Set.of("id", "titulo", "fechaHora", "estado");
+
     @Transactional(readOnly = true)
     public List<TareaResponse> findAll() {
-        return tareaRepository.findAllByOrderByFechaHoraAsc()
+        return buscar(null, null, Sort.unsorted());
+    }
+
+    /** Tareas que cumplen los filtros (null = sin filtrar), como lista completa. */
+    @Transactional(readOnly = true)
+    public List<TareaResponse> buscar(Boolean completada, Long colonyId, Sort orden) {
+        return tareaRepository
+            .findAll(TareaRepository.filtrar(completada, colonyId),
+                Ordenacion.validar(orden, ORDEN_POR_DEFECTO, ORDENABLES))
             .stream()
             .map(TareaResponse::from)
             .toList();
+    }
+
+    /** Tareas que cumplen los filtros, una página cada vez. */
+    @Transactional(readOnly = true)
+    public Page<TareaResponse> buscar(Boolean completada, Long colonyId, Pageable pagina) {
+        return tareaRepository
+            .findAll(TareaRepository.filtrar(completada, colonyId),
+                Ordenacion.validar(pagina, ORDEN_POR_DEFECTO, ORDENABLES))
+            .map(TareaResponse::from);
     }
 
     @Transactional(readOnly = true)

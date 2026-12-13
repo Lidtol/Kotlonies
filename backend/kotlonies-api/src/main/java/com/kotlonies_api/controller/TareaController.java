@@ -3,10 +3,12 @@ package com.kotlonies_api.controller;
 import com.kotlonies_api.dto.TareaRequest;
 import com.kotlonies_api.dto.TareaResponse;
 import com.kotlonies_api.service.TareaService;
+import com.kotlonies_api.dto.PaginaResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.data.domain.Pageable;
+
 import jakarta.validation.Valid;
-import java.util.List;
 import java.util.Map;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -17,7 +19,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import static com.kotlonies_api.controller.UbicacionRecurso.ubicacion;
 
 @RestController
 @RequestMapping("/api/tareas")
@@ -29,10 +34,20 @@ public class TareaController {
         this.tareaService = tareaService;
     }
 
+    // Filtros opcionales: ?completada=true (hechas) o false (pendientes), ?colonyId=3.
+    // Con ?page= o ?size= devuelve una PaginaResponse; sin ellos, un array.
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'CUIDADOR', 'CONSULTA')")
-    public ResponseEntity<List<TareaResponse>> findAll() {
-        return ResponseEntity.ok(tareaService.findAll());
+    public ResponseEntity<?> findAll(
+        @RequestParam(required = false) Boolean completada,
+        @RequestParam(required = false) Long colonyId,
+        Pageable pageable,
+        HttpServletRequest request
+    ) {
+        if (Paginacion.solicitada(request)) {
+            return ResponseEntity.ok(PaginaResponse.de(tareaService.buscar(completada, colonyId, pageable)));
+        }
+        return ResponseEntity.ok(tareaService.buscar(completada, colonyId, pageable.getSort()));
     }
 
     @GetMapping("/{id}")
@@ -44,7 +59,8 @@ public class TareaController {
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'CUIDADOR')")
     public ResponseEntity<TareaResponse> create(@Valid @RequestBody TareaRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(tareaService.create(request));
+        TareaResponse creada = tareaService.create(request);
+        return ResponseEntity.created(ubicacion(creada.id())).body(creada);
     }
 
     @PutMapping("/{id}")

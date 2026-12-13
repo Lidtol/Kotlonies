@@ -3,6 +3,7 @@ package com.kotlonies_api.service;
 
 import com.kotlonies_api.dto.UsuarioRequest;
 import com.kotlonies_api.dto.UsuarioUpdateRequest;
+import com.kotlonies_api.exception.EmailDuplicadoException;
 import com.kotlonies_api.exception.RecursoNoEncontradoException;
 import com.kotlonies_api.model.Usuario;
 import com.kotlonies_api.repository.UsuarioRepository;
@@ -47,9 +48,7 @@ public class UsuarioService {
         String email = request.email().trim();
 
         if (repository.existsByEmailIgnoreCase(email)) {
-            throw new IllegalArgumentException(
-                    "Ya existe un usuario con el correo " + email
-            );
+            throw new EmailDuplicadoException(email);
         }
 
         Usuario usuario = new Usuario(
@@ -93,9 +92,7 @@ public class UsuarioService {
         repository.findByEmailIgnoreCase(email)
                 .filter(otro -> !otro.getId().equals(id))
                 .ifPresent(otro -> {
-                    throw new IllegalArgumentException(
-                            "Ya existe otro usuario con el correo " + email
-                    );
+                    throw new EmailDuplicadoException(email);
                 });
 
         boolean eraAdministradorActivo =
