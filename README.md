@@ -228,6 +228,14 @@ cd backend/kotlonies-api
 ./mvnw test
 ```
 
+Para generar además el informe de cobertura con **JaCoCo** y comprobar el mínimo exigido:
+
+```bash
+./mvnw verify
+```
+
+El informe queda en `backend/kotlonies-api/target/site/jacoco/index.html`. Si la cobertura de ramas del paquete `service` baja del **75 %**, `verify` falla.
+
 Para comprobar que el frontend compila:
 
 ```bash
