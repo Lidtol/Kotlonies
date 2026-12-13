@@ -1,0 +1,50 @@
+package com.kotlonies_api.controller;
+
+import com.kotlonies_api.model.Usuario;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Comprueba que todos los errores de la API salen con el mismo formato JSON
+ * (ApiError): status, error, mensaje, ruta y timestamp.
+ */
+class ErroresApiIntegrationTest extends ControllerIntegrationTestSupport {
+
+    @Test
+    void recursoNoEncontrado_usaElFormatoComun() throws Exception {
+        Usuario admin = crearUsuario("admin-errores-404@kotlonies.test", "ADMIN", true);
+
+        mockMvc.perform(get("/api/cats/{id}", 999999)
+                        .with(user(admin.getEmail()).roles("ADMIN")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Recurso no encontrado"))
+                .andExpect(jsonPath("$.mensaje").isNotEmpty())
+                .andExpect(jsonPath("$.ruta").value("/api/cats/999999"))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(jsonPath("$.campos").doesNotExist());
+    }
+
+    @Test
+    void errorDeValidacion_incluyeLosCampos() throws Exception {
+        Usuario admin = crearUsuario("admin-errores-400@kotlonies.test", "ADMIN", true);
+
+        mockMvc.perform(post("/api/colonies")
+                        .with(user(admin.getEmail()).roles("ADMIN"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"\",\"location\":\"Sevilla\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Datos no válidos"))
+                .andExpect(jsonPath("$.campos.name").isNotEmpty())
+                .andExpect(jsonPath("$.ruta").value("/api/colonies"));
+    }
+}

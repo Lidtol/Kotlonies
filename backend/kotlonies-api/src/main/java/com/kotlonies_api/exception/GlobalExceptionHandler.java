@@ -1,5 +1,6 @@
 package com.kotlonies_api.exception;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -13,13 +14,15 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Todas las respuestas de error de la API tienen el mismo formato:
- * { "error": "...", "mensaje": "..." }  (o "campos" en los errores de validación).
+ * Todas las respuestas de error de la API tienen el formato de ApiError:
+ * { "status", "error", "mensaje", "ruta", "timestamp" } y "campos" en los
+ * errores de validación.
  *
  * - RecursoNoEncontradoException (y ColonyNotFoundException) -> 404
  * - IllegalArgumentException (reglas de negocio)              -> 400
  * - MethodArgumentNotValidException (@Valid en los DTO)       -> 400
  * - HttpMessageNotReadableException (JSON mal formado)        -> 400
+ * - DataIntegrityViolationException                           -> 400
  * - DuplicateColonyNameException                              -> 409
  * - CredencialesInvalidasException / AuthenticationException  -> 401
  * - AccessDeniedException (@PreAuthorize)                     -> 403
@@ -28,20 +31,15 @@ import java.util.Map;
 public class GlobalExceptionHandler {
 
         @ExceptionHandler(RecursoNoEncontradoException.class)
-        public ResponseEntity<Map<String, String>> manejarNoEncontrado(
-                        RecursoNoEncontradoException exception) {
-                Map<String, String> respuesta = new LinkedHashMap<>();
-                respuesta.put("error", "Recurso no encontrado");
-                respuesta.put("mensaje", exception.getMessage());
-
-                return ResponseEntity
-                                .status(HttpStatus.NOT_FOUND)
-                                .body(respuesta);
+        public ResponseEntity<ApiError> manejarNoEncontrado(
+                        RecursoNoEncontradoException exception, HttpServletRequest request) {
+                return responder(HttpStatus.NOT_FOUND, "Recurso no encontrado",
+                                exception.getMessage(), request);
         }
 
         @ExceptionHandler(MethodArgumentNotValidException.class)
-        public ResponseEntity<Map<String, Object>> manejarValidacion(
-                        MethodArgumentNotValidException exception) {
+        public ResponseEntity<ApiError> manejarValidacion(
+                        MethodArgumentNotValidException exception, HttpServletRequest request) {
                 Map<String, String> errores = new LinkedHashMap<>();
 
                 exception.getBindingResult()
@@ -50,93 +48,70 @@ public class GlobalExceptionHandler {
                                                 error.getField(),
                                                 error.getDefaultMessage()));
 
-                Map<String, Object> respuesta = new LinkedHashMap<>();
-                respuesta.put("error", "Datos no válidos");
-                respuesta.put("campos", errores);
+                ApiError cuerpo = ApiError.conCampos(
+                                HttpStatus.BAD_REQUEST.value(),
+                                "Datos no válidos",
+                                "Revisa los campos marcados",
+                                request.getRequestURI(),
+                                errores);
 
-                return ResponseEntity
-                                .badRequest()
-                                .body(respuesta);
+                return ResponseEntity.badRequest().body(cuerpo);
         }
 
         @ExceptionHandler(CredencialesInvalidasException.class)
-        public ResponseEntity<Map<String, String>> manejarCredenciales(
-                        CredencialesInvalidasException exception) {
-                Map<String, String> respuesta = new LinkedHashMap<>();
-                respuesta.put("error", "Autenticación fallida");
-                respuesta.put("mensaje", exception.getMessage());
-
-                return ResponseEntity
-                                .status(HttpStatus.UNAUTHORIZED)
-                                .body(respuesta);
+        public ResponseEntity<ApiError> manejarCredenciales(
+                        CredencialesInvalidasException exception, HttpServletRequest request) {
+                return responder(HttpStatus.UNAUTHORIZED, "Autenticación fallida",
+                                exception.getMessage(), request);
         }
 
         @ExceptionHandler(AuthenticationException.class)
-        public ResponseEntity<Map<String, String>> manejarAutenticacion(
-                        AuthenticationException exception) {
-                Map<String, String> respuesta = new LinkedHashMap<>();
-                respuesta.put("error", "Autenticación fallida");
-                respuesta.put("mensaje", "Correo o contraseña incorrectos");
-
-                return ResponseEntity
-                                .status(HttpStatus.UNAUTHORIZED)
-                                .body(respuesta);
+        public ResponseEntity<ApiError> manejarAutenticacion(
+                        AuthenticationException exception, HttpServletRequest request) {
+                return responder(HttpStatus.UNAUTHORIZED, "Autenticación fallida",
+                                "Correo o contraseña incorrectos", request);
         }
 
-
         @ExceptionHandler(AccessDeniedException.class)
-        public ResponseEntity<Map<String, String>> manejarAccesoDenegado(
-                        AccessDeniedException exception) {
-                Map<String, String> respuesta = new LinkedHashMap<>();
-                respuesta.put("error", "Acceso denegado");
-                respuesta.put("mensaje", "No tienes permisos para esta operación");
-
-                return ResponseEntity
-                                .status(HttpStatus.FORBIDDEN)
-                                .body(respuesta);
+        public ResponseEntity<ApiError> manejarAccesoDenegado(
+                        AccessDeniedException exception, HttpServletRequest request) {
+                return responder(HttpStatus.FORBIDDEN, "Acceso denegado",
+                                "No tienes permisos para esta operación", request);
         }
 
         @ExceptionHandler(IllegalArgumentException.class)
-        public ResponseEntity<Map<String, String>> manejarIlegal(
-                        IllegalArgumentException exception) {
-                Map<String, String> respuesta = new LinkedHashMap<>();
-                respuesta.put("error", "Petición no válida");
-                respuesta.put("mensaje", exception.getMessage());
-
-                return ResponseEntity
-                                .badRequest()
-                                .body(respuesta);
+        public ResponseEntity<ApiError> manejarIlegal(
+                        IllegalArgumentException exception, HttpServletRequest request) {
+                return responder(HttpStatus.BAD_REQUEST, "Petición no válida",
+                                exception.getMessage(), request);
         }
 
         @ExceptionHandler(HttpMessageNotReadableException.class)
-        public ResponseEntity<Map<String, String>> manejarCuerpoIlegible(
-                        HttpMessageNotReadableException exception) {
-                Map<String, String> respuesta = new LinkedHashMap<>();
-                respuesta.put("error", "Petición no válida");
-                respuesta.put("mensaje", "El cuerpo de la petición no es un JSON válido o tiene valores incorrectos");
-
-                return ResponseEntity
-                                .badRequest()
-                                .body(respuesta);
+        public ResponseEntity<ApiError> manejarCuerpoIlegible(
+                        HttpMessageNotReadableException exception, HttpServletRequest request) {
+                return responder(HttpStatus.BAD_REQUEST, "Petición no válida",
+                                "El cuerpo de la petición no es un JSON válido o tiene valores incorrectos",
+                                request);
         }
 
         @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
-        public ResponseEntity<Map<String, String>> manejarIntegridad(
-                        org.springframework.dao.DataIntegrityViolationException exception) {
-                Map<String, String> respuesta = new LinkedHashMap<>();
-                respuesta.put("error", "Petición no válida");
-                respuesta.put("mensaje", "Los datos violan las restricciones de la base de datos");
-
-                return ResponseEntity
-                                .badRequest()
-                                .body(respuesta);
+        public ResponseEntity<ApiError> manejarIntegridad(
+                        org.springframework.dao.DataIntegrityViolationException exception,
+                        HttpServletRequest request) {
+                return responder(HttpStatus.BAD_REQUEST, "Petición no válida",
+                                "Los datos violan las restricciones de la base de datos", request);
         }
 
         @ExceptionHandler(DuplicateColonyNameException.class)
-        public ResponseEntity<Map<String, String>> manejarColoniaDuplicada(DuplicateColonyNameException exception) {
-                Map<String, String> respuesta = new LinkedHashMap<>();
-                respuesta.put("error", "Conflicto");
-                respuesta.put("mensaje", exception.getMessage());
-                return ResponseEntity.status(HttpStatus.CONFLICT).body(respuesta);
+        public ResponseEntity<ApiError> manejarColoniaDuplicada(
+                        DuplicateColonyNameException exception, HttpServletRequest request) {
+                return responder(HttpStatus.CONFLICT, "Conflicto", exception.getMessage(), request);
+        }
+
+        private ResponseEntity<ApiError> responder(
+                        HttpStatus status, String error, String mensaje, HttpServletRequest request) {
+                return ResponseEntity
+                                .status(status)
+                                .body(ApiError.of(status.value(), error, mensaje, request.getRequestURI()));
         }
 }
