@@ -6,8 +6,12 @@ import org.springframework.http.MediaType;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -76,5 +80,54 @@ class ErroresApiIntegrationTest extends ControllerIntegrationTestSupport {
                                 + "\"password\":\"Password123!\",\"rol\":\"CUIDADOR\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.mensaje").value("Ya existe un usuario con el correo REPETIDO@kotlonies.test"));
+    }
+
+    @Test
+    void idMalFormado_retorna400Limpio() throws Exception {
+        Usuario admin = crearUsuario("admin-errores-id@kotlonies.test", "ADMIN", true);
+
+        mockMvc.perform(get("/api/cats/abc")
+                        .with(user(admin.getEmail()).roles("ADMIN")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.mensaje").value("El parámetro \"id\" debe ser de tipo Long"))
+                .andExpect(jsonPath("$.mensaje").value(not(containsString("NumberFormatException"))));
+    }
+
+    @Test
+    void rutaInexistente_retorna404ConElFormatoComun() throws Exception {
+        Usuario admin = crearUsuario("admin-errores-ruta@kotlonies.test", "ADMIN", true);
+
+        mockMvc.perform(get("/api/no-existe")
+                        .with(user(admin.getEmail()).roles("ADMIN")))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.ruta").value("/api/no-existe"));
+    }
+
+    @Test
+    void metodoNoPermitido_retorna405ConCabeceraAllow() throws Exception {
+        Usuario admin = crearUsuario("admin-errores-405@kotlonies.test", "ADMIN", true);
+
+        mockMvc.perform(delete("/api/colonies")
+                        .with(user(admin.getEmail()).roles("ADMIN"))
+                        .with(csrf()))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().exists("Allow"))
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.error").value("Método no permitido"));
+    }
+
+    @Test
+    void cuerpoQueNoEsJson_retorna415() throws Exception {
+        Usuario admin = crearUsuario("admin-errores-415@kotlonies.test", "ADMIN", true);
+
+        mockMvc.perform(post("/api/colonies")
+                        .with(user(admin.getEmail()).roles("ADMIN"))
+                        .with(csrf())
+                        .contentType(MediaType.TEXT_PLAIN)
+                        .content("name=Norte"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.status").value(415));
     }
 }

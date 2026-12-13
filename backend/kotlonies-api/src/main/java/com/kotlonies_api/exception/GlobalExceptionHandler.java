@@ -4,14 +4,21 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -29,6 +36,16 @@ import java.util.Map;
  * - DataIntegrityViolationException (restricción de la BD)    -> 409
  * - CredencialesInvalidasException / AuthenticationException  -> 401
  * - AccessDeniedException (@PreAuthorize)                     -> 403
+ * - MethodArgumentTypeMismatchException (/api/cats/abc)       -> 400
+ * - MissingServletRequestParameterException                   -> 400
+ * - NoResourceFoundException (ruta que no existe)             -> 404
+ * - HttpRequestMethodNotSupportedException                    -> 405
+ * - HttpMediaTypeNotSupportedException                        -> 415
+ * - Cualquier otra excepción                                  -> 500 sin detalles
+ *
+ * Los 401 y 403 que se producen en los filtros de Spring Security (sin sesión,
+ * sin token CSRF) no pasan por aquí: los escribe SecurityErrorHandler con el
+ * mismo formato.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -122,6 +139,82 @@ public class GlobalExceptionHandler {
                                 exception.getMostSpecificCause().getMessage());
                 return responder(HttpStatus.CONFLICT, "Conflicto",
                                 "La operación choca con datos existentes (registro duplicado o en uso)",
+                                request);
+        }
+
+        /** Un parámetro de la ruta o de la query no se puede convertir, p. ej. GET /api/cats/abc. */
+        @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+        public ResponseEntity<ApiError> manejarTipoIncorrecto(
+                        MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
+                String tipo = exception.getRequiredType() == null
+                                ? "el tipo esperado"
+                                : exception.getRequiredType().getSimpleName();
+                return responder(HttpStatus.BAD_REQUEST, "Petición no válida",
+                                "El parámetro \"" + exception.getName() + "\" debe ser de tipo " + tipo,
+                                request);
+        }
+
+        @ExceptionHandler(MissingServletRequestParameterException.class)
+        public ResponseEntity<ApiError> manejarParametroObligatorio(
+                        MissingServletRequestParameterException exception, HttpServletRequest request) {
+                return responder(HttpStatus.BAD_REQUEST, "Petición no válida",
+                                "Falta el parámetro obligatorio \"" + exception.getParameterName() + "\"",
+                                request);
+        }
+
+        /** La URL no corresponde a ningún endpoint de la API. */
+        @ExceptionHandler(NoResourceFoundException.class)
+        public ResponseEntity<ApiError> manejarRutaInexistente(
+                        NoResourceFoundException exception, HttpServletRequest request) {
+                return responder(HttpStatus.NOT_FOUND, "Recurso no encontrado",
+                                "No existe la ruta " + request.getRequestURI(), request);
+        }
+
+        /** La ruta existe pero no admite ese método (p. ej. DELETE /api/colonies). */
+        @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+        public ResponseEntity<ApiError> manejarMetodoNoPermitido(
+                        HttpRequestMethodNotSupportedException exception, HttpServletRequest request) {
+                HttpStatus status = HttpStatus.METHOD_NOT_ALLOWED;
+                ResponseEntity.BodyBuilder builder = ResponseEntity.status(status);
+                // La cabecera Allow indica qué métodos sí admite la ruta (lo exige HTTP).
+                if (exception.getSupportedHttpMethods() != null) {
+                        builder.allow(exception.getSupportedHttpMethods().toArray(new HttpMethod[0]));
+                }
+                return builder.body(ApiError.of(status.value(), "Método no permitido",
+                                "La ruta no admite el método " + exception.getMethod(),
+                                request.getRequestURI()));
+        }
+
+        /** El cuerpo no viene como application/json. */
+        @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+        public ResponseEntity<ApiError> manejarTipoDeContenido(
+                        HttpMediaTypeNotSupportedException exception, HttpServletRequest request) {
+                return responder(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Tipo de contenido no soportado",
+                                "El cuerpo debe enviarse como application/json", request);
+        }
+
+        /**
+         * Cualquier error no previsto. Al cliente solo le llega un mensaje genérico:
+         * la traza, el nombre de la clase o el SQL quedan en el log del servidor,
+         * porque darían pistas a un atacante.
+         *
+         * Spring lanza sus propias excepciones (406, 400 de cabeceras, etc.) con el
+         * estado ya decidido (interfaz ErrorResponse): se respeta ese estado en
+         * lugar de convertirlas en 500.
+         */
+        @ExceptionHandler(Exception.class)
+        public ResponseEntity<ApiError> manejarErrorInesperado(
+                        Exception exception, HttpServletRequest request) {
+                if (exception instanceof ErrorResponse errorDeSpring) {
+                        HttpStatus status = HttpStatus.resolve(errorDeSpring.getStatusCode().value());
+                        if (status != null && status.is4xxClientError()) {
+                                return responder(status, status.getReasonPhrase(),
+                                                "La petición no se puede procesar", request);
+                        }
+                }
+                log.error("Error no controlado en {} {}", request.getMethod(), request.getRequestURI(), exception);
+                return responder(HttpStatus.INTERNAL_SERVER_ERROR, "Error interno",
+                                "Se ha producido un error inesperado. Inténtalo de nuevo más tarde.",
                                 request);
         }
 

@@ -27,4 +27,19 @@ class GlobalExceptionHandlerTest {
                 .doesNotContain("UK_email")
                 .doesNotContain("Duplicate entry");
     }
+
+    @Test
+    void errorInesperado_devuelve500SinDetallesInternos() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/cats");
+        RuntimeException exception = new NullPointerException(
+                "Cannot invoke \"com.kotlonies_api.model.Colony.getName()\"");
+
+        ResponseEntity<ApiError> respuesta = handler.manejarErrorInesperado(exception, request);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
+        assertThat(respuesta.getBody().error()).isEqualTo("Error interno");
+        assertThat(respuesta.getBody().mensaje())
+                .doesNotContain("com.kotlonies_api")
+                .doesNotContain("NullPointer");
+    }
 }
