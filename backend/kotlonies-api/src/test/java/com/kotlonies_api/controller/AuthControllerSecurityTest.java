@@ -158,6 +158,42 @@ class AuthControllerSecurityTest {
         assertTrue(session.isInvalid());
     }
 
+    @Test
+    void activeUserFilter_aplicaElNuevoRolSinCerrarSesion() throws Exception {
+        Usuario usuario = guardarUsuario("degradado@example.com", "ADMIN", true, "demoPassword123");
+        MockHttpSession session = login(usuario.getEmail(), "demoPassword123");
+
+        mockMvc.perform(get("/api/usuarios").session(session))
+                .andExpect(status().isOk());
+
+        // Un ADMIN cambia el rol de este usuario a CONSULTA mientras tiene la sesión abierta.
+        usuario.setRol("CONSULTA");
+        usuarioRepository.save(usuario);
+
+        mockMvc.perform(get("/api/usuarios").session(session))
+                .andExpect(status().isForbidden());
+
+        // La sesión sigue siendo válida, pero ya con el rol nuevo.
+        assertFalse(session.isInvalid());
+        mockMvc.perform(get("/api/colonies").session(session))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void activeUserFilter_aplicaUnAscensoDeRolSinCerrarSesion() throws Exception {
+        Usuario usuario = guardarUsuario("ascendido@example.com", "CONSULTA", true, "demoPassword123");
+        MockHttpSession session = login(usuario.getEmail(), "demoPassword123");
+
+        mockMvc.perform(get("/api/usuarios").session(session))
+                .andExpect(status().isForbidden());
+
+        usuario.setRol("ADMIN");
+        usuarioRepository.save(usuario);
+
+        mockMvc.perform(get("/api/usuarios").session(session))
+                .andExpect(status().isOk());
+    }
+
     private Usuario guardarUsuario(String email, String rol, boolean activo, String password) {
         Usuario usuario = new Usuario(
                 null,
