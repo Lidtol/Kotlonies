@@ -66,6 +66,58 @@ class ColoniaControllerIntegrationTest extends ControllerIntegrationTestSupport 
     }
 
     @Test
+    void cuidadorNoPuedeArchivarColoniaConPut_retorna403() throws Exception {
+        Usuario cuidador = crearUsuario("cuidador-put-archive@kotlonies.test", "CUIDADOR", true);
+        Colony colonia = crearColonia("Colonia Protegida");
+
+        mockMvc.perform(put("/api/colonies/{id}", colonia.getId())
+                        .with(user(cuidador.getEmail()).roles("CUIDADOR"))
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"name\":\"Colonia Protegida\",\"description\":\"desc\",\"location\":\"Sevilla\",\"active\":false}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/colonies/{id}", colonia.getId())
+                        .with(user(cuidador.getEmail()).roles("CUIDADOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true));
+    }
+
+    @Test
+    void cuidadorPuedeEditarColoniaSinCambiarEstado_retorna200() throws Exception {
+        Usuario cuidador = crearUsuario("cuidador-put-ok@kotlonies.test", "CUIDADOR", true);
+        Colony colonia = crearColonia("Colonia Editable");
+
+        mockMvc.perform(put("/api/colonies/{id}", colonia.getId())
+                        .with(user(cuidador.getEmail()).roles("CUIDADOR"))
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"name\":\"Colonia Editada\",\"description\":\"desc\",\"location\":\"Sevilla\",\"active\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Colonia Editada"))
+                .andExpect(jsonPath("$.active").value(true));
+    }
+
+    @Test
+    void adminPuedeReactivarColoniaConPut_retorna200() throws Exception {
+        Usuario admin = crearUsuario("admin-put-reactivar@kotlonies.test", "ADMIN", true);
+        Colony colonia = crearColonia("Colonia Reactivar");
+
+        mockMvc.perform(patch("/api/colonies/{id}/archive", colonia.getId())
+                        .with(user(admin.getEmail()).roles("ADMIN"))
+                        .with(csrf()))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(put("/api/colonies/{id}", colonia.getId())
+                        .with(user(admin.getEmail()).roles("ADMIN"))
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"name\":\"Colonia Reactivar\",\"description\":\"desc\",\"location\":\"Sevilla\",\"active\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true));
+    }
+
+    @Test
     void crearColoniaInvalida_retorna400() throws Exception {
         Usuario cuidador = crearUsuario("cuidador-invalid@kotlonies.test", "CUIDADOR", true);
 
