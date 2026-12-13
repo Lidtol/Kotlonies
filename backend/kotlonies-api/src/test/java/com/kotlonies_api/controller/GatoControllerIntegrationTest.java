@@ -4,6 +4,9 @@ import com.kotlonies_api.model.Cat;
 import com.kotlonies_api.model.Colony;
 import com.kotlonies_api.model.Usuario;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -132,5 +135,39 @@ class GatoControllerIntegrationTest extends ControllerIntegrationTestSupport {
                         .with(user(consulta.getEmail()).roles("CONSULTA"))
                         .with(csrf()))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void crearGatoConFechaDeNacimientoFutura_retorna400() throws Exception {
+        Usuario cuidador = crearUsuario("cuidador-fecha-futura@kotlonies.test", "CUIDADOR", true);
+        Colony colonia = crearColonia("Colonia Fecha Futura");
+        String manana = java.time.LocalDate.now().plusDays(1).toString();
+
+        mockMvc.perform(post("/api/cats")
+                        .with(user(cuidador.getEmail()).roles("CUIDADOR"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Futuro\",\"status\":\"EN_COLONIA\",\"birthDate\":\"" + manana
+                                + "\",\"colonyId\":" + colonia.getId() + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.birthDate")
+                        .value("La fecha de nacimiento debe tener formato AAAA-MM-DD, existir y no ser futura"));
+
+        assertEquals(0, catRepository.count());
+    }
+
+    @Test
+    void crearGatoConFechaQueNoExiste_retorna400() throws Exception {
+        Usuario cuidador = crearUsuario("cuidador-fecha-imposible@kotlonies.test", "CUIDADOR", true);
+        Colony colonia = crearColonia("Colonia Fecha Imposible");
+
+        mockMvc.perform(post("/api/cats")
+                        .with(user(cuidador.getEmail()).roles("CUIDADOR"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Febrero\",\"status\":\"EN_COLONIA\",\"birthDate\":\"2024-02-30\","
+                                + "\"colonyId\":" + colonia.getId() + "}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.birthDate").exists());
     }
 }

@@ -2,6 +2,7 @@
 package com.kotlonies_api.dto;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.kotlonies_api.validation.FechaPasada;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
@@ -30,10 +31,8 @@ public class CatRequest {
     )
     private String sex;
 
-    @Pattern(
-        regexp = "^\\d{4}-\\d{2}-\\d{2}$",
-        message = "Birth date must use the format YYYY-MM-DD"
-    )
+    // Validador propio: fecha real (no 2024-02-30) con formato AAAA-MM-DD y no futura.
+    @FechaPasada(message = "La fecha de nacimiento debe tener formato AAAA-MM-DD, existir y no ser futura")
     private String birthDate;
 
     @Size(max = 100, message = "Color cannot exceed 100 characters")
