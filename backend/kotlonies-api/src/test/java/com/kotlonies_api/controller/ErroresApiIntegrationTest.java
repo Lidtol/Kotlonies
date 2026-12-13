@@ -3,6 +3,7 @@ package com.kotlonies_api.controller;
 import com.kotlonies_api.model.Usuario;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -129,5 +130,51 @@ class ErroresApiIntegrationTest extends ControllerIntegrationTestSupport {
                         .content("name=Norte"))
                 .andExpect(status().isUnsupportedMediaType())
                 .andExpect(jsonPath("$.status").value(415));
+    }
+
+    @Test
+    void sinSesion_retorna401ConElFormatoComun() throws Exception {
+        mockMvc.perform(get("/api/cats"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.error").value("No autenticado"))
+                .andExpect(jsonPath("$.ruta").value("/api/cats"));
+    }
+
+    @Test
+    void sinTokenCsrf_retorna403ConElFormatoComun() throws Exception {
+        Usuario admin = crearUsuario("admin-errores-csrf@kotlonies.test", "ADMIN", true);
+
+        mockMvc.perform(post("/api/colonies")
+                        .with(user(admin.getEmail()).roles("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Sin CSRF\",\"location\":\"Sevilla\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.mensaje").value("Falta el token CSRF o no es válido"));
+    }
+
+    @Test
+    void rolSinPermiso_retorna403ConElFormatoComun() throws Exception {
+        Usuario consulta = crearUsuario("consulta-errores-403@kotlonies.test", "CONSULTA", true);
+
+        mockMvc.perform(get("/api/usuarios")
+                        .with(user(consulta.getEmail()).roles("CONSULTA")))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("Acceso denegado"));
+    }
+
+    @Test
+    void usuarioDesactivadoConSesionAbierta_retorna401ConElFormatoComun() throws Exception {
+        Usuario cuidador = crearUsuario("cuidador-errores-inactivo@kotlonies.test", "CUIDADOR", true);
+        MockHttpSession sesion = login(cuidador.getEmail(), "Password123!");
+        cuidador.setActivo(false);
+        usuarioRepository.save(cuidador);
+
+        mockMvc.perform(get("/api/cats").session(sesion))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.mensaje").value("La sesión ya no es válida. Inicia sesión nuevamente."));
     }
 }
