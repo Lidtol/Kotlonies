@@ -7,13 +7,14 @@ import com.kotlonies_api.service.ColonyService;
 
 import jakarta.validation.Valid;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+
+import static com.kotlonies_api.controller.UbicacionRecurso.ubicacion;
 
 @RestController
 @RequestMapping("/api/colonies")
@@ -44,9 +45,8 @@ public class ColonyController {
     public ResponseEntity<ColonyResponse> create(
             @Valid @RequestBody ColonyRequest request
     ) {
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(service.create(request));
+        ColonyResponse creada = service.create(request);
+        return ResponseEntity.created(ubicacion(creada.id())).body(creada);
     }
 
     // ADMIN y CUIDADOR pueden modificar colonias,

@@ -7,12 +7,13 @@ import com.kotlonies_api.service.CatService;
 
 import jakarta.validation.Valid;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+
+import static com.kotlonies_api.controller.UbicacionRecurso.ubicacion;
 
 @RestController
 @RequestMapping("/api/cats")
@@ -43,9 +44,8 @@ public class CatController {
     public ResponseEntity<CatResponse> create(
             @Valid @RequestBody CatRequest request
     ) {
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(catService.create(request));
+        CatResponse creado = catService.create(request);
+        return ResponseEntity.created(ubicacion(creado.id())).body(creado);
     }
 
     // ADMIN y CUIDADOR pueden modificar gatos.

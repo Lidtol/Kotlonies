@@ -6,7 +6,6 @@ import com.kotlonies_api.service.TareaService;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -18,6 +17,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import static com.kotlonies_api.controller.UbicacionRecurso.ubicacion;
 
 @RestController
 @RequestMapping("/api/tareas")
@@ -44,7 +45,8 @@ public class TareaController {
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'CUIDADOR')")
     public ResponseEntity<TareaResponse> create(@Valid @RequestBody TareaRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(tareaService.create(request));
+        TareaResponse creada = tareaService.create(request);
+        return ResponseEntity.created(ubicacion(creada.id())).body(creada);
     }
 
     @PutMapping("/{id}")
