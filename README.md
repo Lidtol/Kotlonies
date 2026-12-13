@@ -103,7 +103,7 @@ Kotlonies/
 - **Node.js 22** o superior (con npm)
 - **MySQL 8** en marcha en `localhost:3306`
 
-No hace falta instalar Maven: el proyecto incluye el wrapper (`mvnw` / `mvnw.cmd`). La base de datos `Kotlonies` se crea automáticamente la primera vez gracias a `createDatabaseIfNotExist=true`, y las tablas las genera Hibernate.
+No hace falta instalar Maven: el proyecto incluye el wrapper (`mvnw` / `mvnw.cmd`). La base de datos `Kotlonies` se crea automáticamente la primera vez gracias a `createDatabaseIfNotExist=true`, y las tablas las crea `src/main/resources/schema.sql` al arrancar. Hibernate no las modifica: solo comprueba que coinciden con las entidades (`ddl-auto=validate`) y, si falta una tabla o una columna, la aplicación no arranca y dice cuál. Si cambias una entidad, cambia también `schema.sql`.
 
 ### 🐾 1. Clonar el repositorio
 
@@ -206,7 +206,7 @@ Consultar está permitido a los tres roles; crear, editar y borrar, a `ADMIN` y 
 
 ## 🧪 Tests　(=･ｪ･=?
 
-Los tests del backend usan una base de datos **H2 en memoria** en modo MySQL, así que no necesitan tener MySQL arrancado:
+Los tests del backend usan una base de datos **H2 en memoria** en modo MySQL, así que no necesitan tener MySQL arrancado. Crean las tablas con el mismo `schema.sql` y Hibernate las valida, así que si `schema.sql` y las entidades no coinciden, los tests fallan:
 
 ```bash
 cd backend/kotlonies-api
