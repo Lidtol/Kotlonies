@@ -59,7 +59,21 @@ public class TareaController {
         @PathVariable Long id,
         @RequestBody(required = false) Map<String, Boolean> body
     ) {
-        Boolean completada = body == null ? Boolean.TRUE : body.getOrDefault("completada", Boolean.TRUE);
+        // Sin cuerpo, o con un cuerpo vacío {}, se marca como completada.
+        if (body == null || body.isEmpty()) {
+            return ResponseEntity.ok(tareaService.completar(id, true));
+        }
+
+        // Con cuerpo, solo se admite "completada" y debe ser true o false.
+        // Antes {"completada": null} dejaba la tarea PENDIENTE sin avisar y
+        // {"completed": false} la marcaba como COMPLETADA.
+        if (body.size() != 1 || !body.containsKey("completada")) {
+            throw new IllegalArgumentException("El cuerpo solo puede tener el campo \"completada\"");
+        }
+        Boolean completada = body.get("completada");
+        if (completada == null) {
+            throw new IllegalArgumentException("\"completada\" debe ser true o false");
+        }
         return ResponseEntity.ok(tareaService.completar(id, completada));
     }
 

@@ -1,11 +1,20 @@
 
 package com.kotlonies_api.dto;
 
+import com.fasterxml.jackson.annotation.JsonAnySetter;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Datos para crear o modificar un gato.
+ *
+ * El nombre es opcional a propósito: en una colonia hay gatos que todavía
+ * no tienen nombre (el formulario dice "Vacío si aún no tiene"). Lo que no
+ * se permite es mandar un campo que no existe: antes {"nombre": "Milo"}
+ * se ignoraba en silencio y se creaba un gato sin nombre con un 201.
+ */
 public class CatRequest {
 
     @Size(max = 100, message = "Name cannot exceed 100 characters")
@@ -45,6 +54,16 @@ public class CatRequest {
     private String observations;
 
     public CatRequest() {
+    }
+
+    /**
+     * Jackson llama a este método con cada campo del JSON que no corresponde
+     * a ningún atributo. Lanzar una excepción aquí hace que Spring responda
+     * 400 en lugar de ignorar el campo (por ejemplo, una errata en "name").
+     */
+    @JsonAnySetter
+    public void rechazarCampoDesconocido(String campo, Object valor) {
+        throw new IllegalArgumentException("Campo desconocido: " + campo);
     }
 
     public String getName() {

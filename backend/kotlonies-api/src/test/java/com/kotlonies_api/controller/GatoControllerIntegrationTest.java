@@ -92,6 +92,37 @@ class GatoControllerIntegrationTest extends ControllerIntegrationTestSupport {
     }
 
     @Test
+    void crearGatoSinNombre_retorna201() throws Exception {
+        // Un gato de colonia puede no tener nombre todavía.
+        Usuario cuidador = crearUsuario("cuidador-gato-sin-nombre@kotlonies.test", "CUIDADOR", true);
+        Colony colonia = crearColonia("Colonia Sin Nombre");
+
+        mockMvc.perform(post("/api/cats")
+                        .with(user(cuidador.getEmail()).roles("CUIDADOR"))
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"name\":null,\"status\":\"EN_COLONIA\",\"colonyId\":" + colonia.getId() + "}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").doesNotExist());
+    }
+
+    @Test
+    void crearGatoConCampoDesconocido_retorna400() throws Exception {
+        // Antes "nombre" (en vez de "name") se ignoraba y se creaba un gato sin nombre.
+        Usuario cuidador = crearUsuario("cuidador-gato-campo@kotlonies.test", "CUIDADOR", true);
+        Colony colonia = crearColonia("Colonia Campo Desconocido");
+
+        mockMvc.perform(post("/api/cats")
+                        .with(user(cuidador.getEmail()).roles("CUIDADOR"))
+                        .with(csrf())
+                        .contentType("application/json")
+                        .content("{\"nombre\":\"Milo\",\"status\":\"EN_COLONIA\",\"colonyId\":" + colonia.getId() + "}"))
+                .andExpect(status().isBadRequest());
+
+        org.junit.jupiter.api.Assertions.assertEquals(0, catRepository.count());
+    }
+
+    @Test
     void consultaSinPermisoParaBorrar_retorna403() throws Exception {
         Usuario consulta = crearUsuario("consulta-gato-no-delete@kotlonies.test", "CONSULTA", true);
         Colony colonia = crearColonia("Colonia No Delete");
