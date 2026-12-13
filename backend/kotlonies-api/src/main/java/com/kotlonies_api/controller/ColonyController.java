@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -48,14 +49,18 @@ public class ColonyController {
                 .body(service.create(request));
     }
 
-    // ADMIN y CUIDADOR pueden modificar colonias.
+    // ADMIN y CUIDADOR pueden modificar colonias,
+    // pero solo ADMIN puede cambiar el campo "active" (archivar o reactivar).
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'CUIDADOR')")
     public ResponseEntity<ColonyResponse> update(
             @PathVariable Long id,
-            @Valid @RequestBody ColonyRequest request
+            @Valid @RequestBody ColonyRequest request,
+            Authentication authentication
     ) {
-        return ResponseEntity.ok(service.update(id, request));
+        boolean esAdmin = authentication.getAuthorities().stream()
+                .anyMatch(rol -> "ROLE_ADMIN".equals(rol.getAuthority()));
+        return ResponseEntity.ok(service.update(id, request, esAdmin));
     }
 
     // Solo ADMIN puede archivar colonias.

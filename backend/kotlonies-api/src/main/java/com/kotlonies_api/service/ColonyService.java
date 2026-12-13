@@ -6,6 +6,7 @@ import com.kotlonies_api.exception.ColonyNotFoundException;
 import com.kotlonies_api.exception.DuplicateColonyNameException;
 import com.kotlonies_api.model.Colony;
 import com.kotlonies_api.repository.ColonyRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,9 +42,23 @@ public class ColonyService {
         return toResponse(repository.save(colony));
     }
 
+    /**
+     * Actualiza los datos de una colonia.
+     *
+     * Archivar o reactivar una colonia es una acción reservada a ADMIN
+     * (igual que PATCH /archive). Por eso, si quien llama no puede cambiar
+     * el estado y el campo "active" del cuerpo es distinto del actual,
+     * se rechaza con 403 en lugar de aplicarlo en silencio.
+     *
+     * @param puedeCambiarEstado true si el usuario autenticado es ADMIN
+     */
     @Transactional
-    public ColonyResponse update(Long id, ColonyRequest request) {
+    public ColonyResponse update(Long id, ColonyRequest request, boolean puedeCambiarEstado) {
         Colony colony = findOrThrow(id);
+        boolean cambiaEstado = request.active() != null && request.active() != colony.isActive();
+        if (cambiaEstado && !puedeCambiarEstado) {
+            throw new AccessDeniedException("Solo un ADMIN puede archivar o reactivar colonias");
+        }
         String name = request.name().trim();
         if (!colony.getName().equalsIgnoreCase(name) && repository.existsByNameIgnoreCase(name)) {
             throw new DuplicateColonyNameException(name);

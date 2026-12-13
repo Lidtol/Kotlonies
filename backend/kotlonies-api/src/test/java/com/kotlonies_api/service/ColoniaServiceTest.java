@@ -11,6 +11,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.List;
 import java.util.Optional;
@@ -130,7 +131,7 @@ class ColoniaServiceTest {
         when(repository.findById(1L)).thenReturn(Optional.of(colonia));
         when(repository.existsByNameIgnoreCase("Nueva")).thenReturn(false);
 
-        ColonyResponse resultado = colonyService.update(1L, request);
+        ColonyResponse resultado = colonyService.update(1L, request, true);
 
         assertEquals("Nueva", resultado.name());
         assertEquals("Descripcion nueva", resultado.description());
@@ -139,6 +140,34 @@ class ColoniaServiceTest {
 
         verify(repository).findById(1L);
         verify(repository).existsByNameIgnoreCase("Nueva");
+    }
+
+    @Test
+    void actualizarColoniaSinPermisoParaCambiarEstadoLanzaAccessDenied() {
+        Colony colonia = new Colony("Vieja", "Descripcion", "Ubicacion", true);
+        ColonyRequest request = new ColonyRequest("Vieja", "Descripcion", "Ubicacion", false);
+
+        when(repository.findById(1L)).thenReturn(Optional.of(colonia));
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> colonyService.update(1L, request, false)
+        );
+
+        assertTrue(colonia.isActive());
+    }
+
+    @Test
+    void actualizarColoniaSinPermisoPeroSinCambiarEstadoFunciona() {
+        Colony colonia = new Colony("Vieja", "Descripcion", "Ubicacion", true);
+        ColonyRequest request = new ColonyRequest("Vieja", "Otra descripcion", "Ubicacion", true);
+
+        when(repository.findById(1L)).thenReturn(Optional.of(colonia));
+
+        ColonyResponse resultado = colonyService.update(1L, request, false);
+
+        assertEquals("Otra descripcion", resultado.description());
+        assertTrue(resultado.active());
     }
 
     @Test
@@ -154,7 +183,7 @@ class ColoniaServiceTest {
 
         assertThrows(
                 ColonyNotFoundException.class,
-                () -> colonyService.update(99L, request)
+                () -> colonyService.update(99L, request, true)
         );
 
         verify(repository).findById(99L);
@@ -176,7 +205,7 @@ class ColoniaServiceTest {
 
         assertThrows(
                 DuplicateColonyNameException.class,
-                () -> colonyService.update(1L, request)
+                () -> colonyService.update(1L, request, true)
         );
 
         verify(repository).findById(1L);
