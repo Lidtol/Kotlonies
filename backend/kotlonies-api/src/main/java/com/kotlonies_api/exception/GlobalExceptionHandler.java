@@ -34,6 +34,7 @@ import java.util.Map;
  * - HttpMessageNotReadableException (JSON mal formado)        -> 400
  * - RecursoDuplicadoException (colonia o correo repetidos)    -> 409
  * - DataIntegrityViolationException (restricción de la BD)    -> 409
+ * - TransicionNoPermitidaException (cambio de estado inválido) -> 409
  * - CredencialesInvalidasException / AuthenticationException  -> 401
  * - AccessDeniedException (@PreAuthorize)                     -> 403
  * - MethodArgumentTypeMismatchException (/api/cats/abc)       -> 400
@@ -123,6 +124,16 @@ public class GlobalExceptionHandler {
         @ExceptionHandler(RecursoDuplicadoException.class)
         public ResponseEntity<ApiError> manejarDuplicado(
                         RecursoDuplicadoException exception, HttpServletRequest request) {
+                return responder(HttpStatus.CONFLICT, "Conflicto", exception.getMessage(), request);
+        }
+
+        /**
+         * Cambio de estado no permitido (p. ej. reabrir una incidencia CERRADA):
+         * la petición es correcta pero choca con el estado actual del recurso.
+         */
+        @ExceptionHandler(TransicionNoPermitidaException.class)
+        public ResponseEntity<ApiError> manejarTransicionNoPermitida(
+                        TransicionNoPermitidaException exception, HttpServletRequest request) {
                 return responder(HttpStatus.CONFLICT, "Conflicto", exception.getMessage(), request);
         }
 

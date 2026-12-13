@@ -23,6 +23,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.kotlonies_api.exception.RecursoNoEncontradoException;
+import com.kotlonies_api.exception.TransicionNoPermitidaException;
 
 import java.lang.reflect.Field;
 import java.util.List;
@@ -339,5 +340,42 @@ class IncidenciaServiceTest {
         } catch (ReflectiveOperationException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    @Test
+    void noSePuedeReabrirUnaIncidenciaCerrada() {
+        Incidencia incidencia = new Incidencia();
+        setId(incidencia, 8L);
+        incidencia.setTitulo("Cerrada");
+        incidencia.setDescripcion("Ya resuelta");
+        incidencia.setTipo(TipoIncidencia.SALUD);
+        incidencia.setPrioridad(PrioridadIncidencia.MEDIA);
+        incidencia.setEstado(EstadoIncidencia.CERRADA);
+
+        IncidenciaRequest request = new IncidenciaRequest(
+                "Título cambiado", "Desc", TipoIncidencia.SALUD,
+                PrioridadIncidencia.MEDIA, EstadoIncidencia.ABIERTA, null, null);
+
+        when(incidenciaRepository.findById(8L)).thenReturn(Optional.of(incidencia));
+
+        TransicionNoPermitidaException error = assertThrows(
+                TransicionNoPermitidaException.class,
+                () -> incidenciaService.update(8L, request));
+
+        assertTrue(error.getMessage().contains("de CERRADA a ABIERTA"));
+        // No se ha aplicado ningún cambio a la entidad.
+        assertEquals("Cerrada", incidencia.getTitulo());
+        assertEquals(EstadoIncidencia.CERRADA, incidencia.getEstado());
+    }
+
+    @Test
+    void unaIncidenciaNuevaNoPuedeEmpezarResuelta() {
+        IncidenciaRequest request = new IncidenciaRequest(
+                "Nueva", "Desc", TipoIncidencia.SALUD,
+                PrioridadIncidencia.MEDIA, EstadoIncidencia.RESUELTA, null, null);
+
+        assertThrows(TransicionNoPermitidaException.class, () -> incidenciaService.create(request));
+
+        verify(incidenciaRepository, never()).save(any(Incidencia.class));
     }
 }

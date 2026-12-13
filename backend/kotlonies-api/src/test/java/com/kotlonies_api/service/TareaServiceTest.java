@@ -22,6 +22,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.kotlonies_api.exception.RecursoNoEncontradoException;
+import com.kotlonies_api.exception.TransicionNoPermitidaException;
 
 import java.lang.reflect.Field;
 import java.time.LocalDateTime;
@@ -349,5 +350,55 @@ class TareaServiceTest {
         } catch (ReflectiveOperationException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    @Test
+    void completarUnaTareaYaCompletadaLanzaTransicionNoPermitida() {
+        Tarea tarea = new Tarea();
+        setId(tarea, 9L);
+        tarea.setTitulo("Hecha");
+        tarea.setTipo(TipoTarea.REVISION);
+        tarea.setFechaHora(LocalDateTime.of(2026, 10, 1, 9, 0));
+        tarea.setEstado(EstadoTarea.COMPLETADA);
+
+        when(tareaRepository.findById(9L)).thenReturn(Optional.of(tarea));
+
+        TransicionNoPermitidaException error = assertThrows(
+                TransicionNoPermitidaException.class,
+                () -> tareaService.completar(9L, true));
+
+        assertEquals("La tarea ya está COMPLETADA", error.getMessage());
+    }
+
+    @Test
+    void actualizarSinEstadoConservaElEstadoActual() {
+        Tarea tarea = new Tarea();
+        setId(tarea, 10L);
+        tarea.setTitulo("Con erata");
+        tarea.setTipo(TipoTarea.REVISION);
+        tarea.setFechaHora(LocalDateTime.of(2026, 10, 1, 9, 0));
+        tarea.setEstado(EstadoTarea.COMPLETADA);
+
+        TareaRequest request = new TareaRequest(
+                "Corregido", null, TipoTarea.REVISION,
+                LocalDateTime.of(2026, 10, 1, 9, 0), null, null, null);
+
+        when(tareaRepository.findById(10L)).thenReturn(Optional.of(tarea));
+
+        TareaResponse resultado = tareaService.update(10L, request);
+
+        assertEquals("Corregido", resultado.titulo());
+        assertEquals("COMPLETADA", resultado.estado());
+    }
+
+    @Test
+    void unaTareaNuevaNoPuedeEmpezarCompletada() {
+        TareaRequest request = new TareaRequest(
+                "Nueva", null, TipoTarea.REVISION,
+                LocalDateTime.of(2026, 10, 1, 9, 0), EstadoTarea.COMPLETADA, null, null);
+
+        assertThrows(TransicionNoPermitidaException.class, () -> tareaService.create(request));
+
+        verify(tareaRepository, never()).save(any(Tarea.class));
     }
 }
