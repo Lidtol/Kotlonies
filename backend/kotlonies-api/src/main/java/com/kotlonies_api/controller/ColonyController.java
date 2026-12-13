@@ -4,6 +4,10 @@ package com.kotlonies_api.controller;
 import com.kotlonies_api.dto.ColonyRequest;
 import com.kotlonies_api.dto.ColonyResponse;
 import com.kotlonies_api.service.ColonyService;
+import com.kotlonies_api.dto.PaginaResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.data.domain.Pageable;
+
 
 import jakarta.validation.Valid;
 
@@ -12,7 +16,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
 import static com.kotlonies_api.controller.UbicacionRecurso.ubicacion;
 
@@ -27,10 +30,19 @@ public class ColonyController {
     }
 
     // ADMIN, CUIDADOR y CONSULTA pueden consultar colonias.
+    // Filtro opcional: ?active=true (activas) o ?active=false (archivadas).
+    // Con ?page= o ?size= devuelve una PaginaResponse; sin ellos, un array.
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'CUIDADOR', 'CONSULTA')")
-    public ResponseEntity<List<ColonyResponse>> list() {
-        return ResponseEntity.ok(service.list());
+    public ResponseEntity<?> list(
+            @RequestParam(required = false) Boolean active,
+            Pageable pageable,
+            HttpServletRequest request
+    ) {
+        if (Paginacion.solicitada(request)) {
+            return ResponseEntity.ok(PaginaResponse.de(service.buscar(active, pageable)));
+        }
+        return ResponseEntity.ok(service.buscar(active, pageable.getSort()));
     }
 
     @GetMapping("/{id}")

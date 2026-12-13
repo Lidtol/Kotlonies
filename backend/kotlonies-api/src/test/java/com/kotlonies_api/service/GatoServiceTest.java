@@ -7,6 +7,12 @@ import com.kotlonies_api.model.Colony;
 import com.kotlonies_api.repository.CatRepository;
 import com.kotlonies_api.repository.ColonyRepository;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+
+import static org.mockito.ArgumentMatchers.eq;
+
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -46,7 +52,7 @@ class GatoServiceTest {
         gato2.setName("Luna");
         gato2.setStatus("EN_ADOPCION");
 
-        when(catRepository.findAll()).thenReturn(List.of(gato1, gato2));
+        when(catRepository.findAll(ArgumentMatchers.<Specification<Cat>>any(), eq(Sort.by("id")))).thenReturn(List.of(gato1, gato2));
 
         List<CatResponse> resultado = catService.findAll();
 
@@ -54,7 +60,7 @@ class GatoServiceTest {
         assertEquals("Milo", resultado.get(0).name());
         assertEquals("Luna", resultado.get(1).name());
 
-        verify(catRepository).findAll();
+        verify(catRepository).findAll(ArgumentMatchers.<Specification<Cat>>any(), eq(Sort.by("id")));
     }
 
     @Test

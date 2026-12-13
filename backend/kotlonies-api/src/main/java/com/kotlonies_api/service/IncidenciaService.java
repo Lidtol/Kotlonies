@@ -5,15 +5,21 @@ import com.kotlonies_api.dto.IncidenciaResponse;
 import com.kotlonies_api.exception.RecursoNoEncontradoException;
 import com.kotlonies_api.model.Cat;
 import com.kotlonies_api.model.Colony;
+import com.kotlonies_api.model.EstadoIncidencia;
 import com.kotlonies_api.model.Incidencia;
+import com.kotlonies_api.model.PrioridadIncidencia;
 import com.kotlonies_api.repository.CatRepository;
 import com.kotlonies_api.repository.ColonyRepository;
 import com.kotlonies_api.repository.IncidenciaRepository;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class IncidenciaService {
@@ -32,12 +38,37 @@ public class IncidenciaService {
         this.colonyRepository = colonyRepository;
     }
 
+    private static final Sort ORDEN_POR_DEFECTO = Sort.by("id");
+    private static final Set<String> ORDENABLES =
+        Set.of("id", "titulo", "fechaCreacion", "prioridad", "estado");
+
     @Transactional(readOnly = true)
     public List<IncidenciaResponse> findAll() {
-        return incidenciaRepository.findAll()
+        return buscar(null, null, null, Sort.unsorted());
+    }
+
+    /** Incidencias que cumplen los filtros (null = sin filtrar), como lista completa. */
+    @Transactional(readOnly = true)
+    public List<IncidenciaResponse> buscar(
+        EstadoIncidencia estado, PrioridadIncidencia prioridad, Long colonyId, Sort orden
+    ) {
+        return incidenciaRepository
+            .findAll(IncidenciaRepository.filtrar(estado, prioridad, colonyId),
+                Ordenacion.validar(orden, ORDEN_POR_DEFECTO, ORDENABLES))
             .stream()
             .map(IncidenciaResponse::from)
             .toList();
+    }
+
+    /** Incidencias que cumplen los filtros, una página cada vez. */
+    @Transactional(readOnly = true)
+    public Page<IncidenciaResponse> buscar(
+        EstadoIncidencia estado, PrioridadIncidencia prioridad, Long colonyId, Pageable pagina
+    ) {
+        return incidenciaRepository
+            .findAll(IncidenciaRepository.filtrar(estado, prioridad, colonyId),
+                Ordenacion.validar(pagina, ORDEN_POR_DEFECTO, ORDENABLES))
+            .map(IncidenciaResponse::from);
     }
 
     @Transactional(readOnly = true)

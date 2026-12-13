@@ -8,6 +8,9 @@ import com.kotlonies_api.model.Cat;
 import com.kotlonies_api.model.Colony;
 import com.kotlonies_api.repository.CatRepository;
 import com.kotlonies_api.repository.ColonyRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,9 +37,30 @@ public class CatService {
         this.colonyRepository = colonyRepository;
     }
 
+    private static final Sort ORDEN_POR_DEFECTO = Sort.by("id");
+    private static final Set<String> ORDENABLES = Set.of("id", "name", "status", "birthDate");
+
     @Transactional(readOnly = true)
     public List<CatResponse> findAll() {
-        return catRepository.findAll().stream().map(CatResponse::from).toList();
+        return buscar(null, null, Sort.unsorted());
+    }
+
+    /** Gatos que cumplen los filtros (null = sin filtrar), como lista completa. */
+    @Transactional(readOnly = true)
+    public List<CatResponse> buscar(Long colonyId, String status, Sort orden) {
+        return catRepository
+                .findAll(CatRepository.filtrar(colonyId, status),
+                        Ordenacion.validar(orden, ORDEN_POR_DEFECTO, ORDENABLES))
+                .stream().map(CatResponse::from).toList();
+    }
+
+    /** Gatos que cumplen los filtros, una página cada vez. */
+    @Transactional(readOnly = true)
+    public Page<CatResponse> buscar(Long colonyId, String status, Pageable pagina) {
+        return catRepository
+                .findAll(CatRepository.filtrar(colonyId, status),
+                        Ordenacion.validar(pagina, ORDEN_POR_DEFECTO, ORDENABLES))
+                .map(CatResponse::from);
     }
 
     @Transactional(readOnly = true)
