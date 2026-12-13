@@ -1,0 +1,24 @@
+meta {
+  name: Colonia con nombre repetido (409)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/colonies
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Colonia demo {{sufijo}}",
+    "location": "Otra ubicación"
+  }
+}
+
+tests {
+  test("responde 409", function () {
+    expect(res.getStatus()).to.equal(409);
+  });
+}

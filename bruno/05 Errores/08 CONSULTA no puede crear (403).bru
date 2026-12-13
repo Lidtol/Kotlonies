@@ -1,0 +1,29 @@
+meta {
+  name: CONSULTA no puede crear (403)
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/colonies
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Colonia que no se creará {{sufijo}}",
+    "location": "Calle Mayor"
+  }
+}
+
+tests {
+  test("responde 403", function () {
+    expect(res.getStatus()).to.equal(403);
+  });
+}
+
+docs {
+  @PreAuthorize("hasAnyRole('ADMIN', 'CUIDADOR')") en ColonyController.
+  El token CSRF es correcto: el 403 es por el rol.
+}

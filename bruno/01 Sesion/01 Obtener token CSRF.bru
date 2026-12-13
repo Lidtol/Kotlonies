@@ -1,0 +1,26 @@
+meta {
+  name: Obtener token CSRF
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/auth/sesion
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 401", function () {
+    expect(res.getStatus()).to.equal(401);
+  });
+  test("devuelve la cookie XSRF-TOKEN", function () {
+    expect(bru.getVar("xsrfToken")).to.be.a("string").and.not.be.empty;
+  });
+}
+
+docs {
+  Todavía no hay sesión, así que responde 401, pero Spring Security
+  ya manda la cookie XSRF-TOKEN. El script de la colección la guarda
+  en la variable xsrfToken.
+}

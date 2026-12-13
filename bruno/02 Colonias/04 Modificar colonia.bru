@@ -1,0 +1,28 @@
+meta {
+  name: Modificar colonia
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/colonies/{{colonyId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Colonia demo {{sufijo}}",
+    "description": "Descripción actualizada",
+    "location": "Parque del Oeste, junto a la fuente"
+  }
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("guarda la nueva ubicación", function () {
+    expect(res.getBody().location).to.equal("Parque del Oeste, junto a la fuente");
+  });
+}

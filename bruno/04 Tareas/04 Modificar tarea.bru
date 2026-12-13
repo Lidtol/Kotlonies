@@ -1,0 +1,31 @@
+meta {
+  name: Modificar tarea
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/tareas/{{tareaId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "titulo": "Dar de comer a la colonia (hecho)",
+    "descripcion": "Pienso, agua limpia y revisión del comedero",
+    "tipo": "ALIMENTACION",
+    "fechaHora": "{{fechaTarea}}",
+    "catId": {{catId}},
+    "colonyId": {{colonyId}}
+  }
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("sin estado en el cuerpo conserva COMPLETADA", function () {
+    expect(res.getBody().estado).to.equal("COMPLETADA");
+  });
+}

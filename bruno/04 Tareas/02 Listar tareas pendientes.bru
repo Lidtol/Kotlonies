@@ -1,0 +1,17 @@
+meta {
+  name: Listar tareas pendientes
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/tareas?completada=false&colonyId={{colonyId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

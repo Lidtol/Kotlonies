@@ -1,0 +1,21 @@
+meta {
+  name: Listar colonias activas
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/colonies?active=true&sort=name
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("incluye la colonia creada", function () {
+    const ids = res.getBody().map(function (c) { return c.id; });
+    expect(ids).to.include(bru.getVar("colonyId"));
+  });
+}

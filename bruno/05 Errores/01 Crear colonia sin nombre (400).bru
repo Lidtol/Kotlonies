@@ -1,0 +1,32 @@
+meta {
+  name: Crear colonia sin nombre (400)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/colonies
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "",
+    "location": "Calle Mayor"
+  }
+}
+
+tests {
+  test("responde 400", function () {
+    expect(res.getStatus()).to.equal(400);
+  });
+  test("indica el campo que falla", function () {
+    expect(res.getBody().campos).to.have.property("name");
+  });
+}
+
+docs {
+  Bean Validation (@NotBlank en ColonyRequest) rechaza el cuerpo y
+  GlobalExceptionHandler responde con ApiError y el mapa de campos.
+}

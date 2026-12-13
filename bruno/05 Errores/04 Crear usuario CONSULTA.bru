@@ -1,0 +1,34 @@
+meta {
+  name: Crear usuario CONSULTA
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/usuarios
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "nombre": "Consulta demo",
+    "email": "consulta.{{sufijo}}@kotlonies.local",
+    "password": "{{consultaPassword}}",
+    "rol": "CONSULTA",
+    "activo": true
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setVar("consultaId", res.getBody().id);
+    bru.setVar("consultaEmail", res.getBody().email);
+  }
+}
+
+tests {
+  test("responde 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+}

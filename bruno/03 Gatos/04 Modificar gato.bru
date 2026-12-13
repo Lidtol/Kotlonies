@@ -1,0 +1,34 @@
+meta {
+  name: Modificar gato
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/cats/{{catId}}
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Misi",
+    "sex": "FEMALE",
+    "birthDate": "2023-04-15",
+    "color": "Tricolor",
+    "status": "EN_COLONIA",
+    "neutered": true,
+    "identified": true,
+    "colonyId": {{colonyId}},
+    "observations": "Esterilizada y con microchip"
+  }
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("queda esterilizada", function () {
+    expect(res.getBody().neutered).to.equal(true);
+  });
+}

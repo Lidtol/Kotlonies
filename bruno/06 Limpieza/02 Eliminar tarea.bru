@@ -1,0 +1,17 @@
+meta {
+  name: Eliminar tarea
+  type: http
+  seq: 2
+}
+
+delete {
+  url: {{baseUrl}}/api/tareas/{{tareaId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 204", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

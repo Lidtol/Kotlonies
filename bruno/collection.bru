@@ -1,0 +1,33 @@
+headers {
+  X-XSRF-TOKEN: {{xsrfToken}}
+}
+
+script:post-response {
+  // Spring Security manda el token CSRF en la cookie XSRF-TOKEN.
+  // Lo guardamos en la variable xsrfToken para enviarlo en la cabecera
+  // X-XSRF-TOKEN de las peticiones siguientes, igual que hace Angular.
+  const setCookie = res.getHeader("set-cookie");
+  const cookies = Array.isArray(setCookie) ? setCookie : (setCookie ? [setCookie] : []);
+  for (const cookie of cookies) {
+    const encontrada = /XSRF-TOKEN=([^;]*)/.exec(cookie);
+    if (encontrada && encontrada[1]) {
+      bru.setVar("xsrfToken", encontrada[1]);
+    }
+  }
+}
+
+docs {
+  # Kotlonies - Demo de la API
+
+  Ejecuta las carpetas en orden (Runner de Bruno o `bru run --env Local`).
+
+  1. Sesión: obtiene el token CSRF e inicia sesión como ADMIN.
+  2. Colonias, 3. Gatos, 4. Tareas: CRUD completo.
+  5. Errores: 400 por validación, 409 por nombre repetido y por cambio de
+     estado no permitido, 403 por rol con un usuario CONSULTA.
+  6. Limpieza: borra lo creado y cierra la sesión.
+
+  La sesión va en la cookie JSESSIONID, que Bruno guarda y reenvía solo.
+  El token CSRF se lee de la cookie XSRF-TOKEN (script de la colección) y
+  se envía en la cabecera X-XSRF-TOKEN.
+}

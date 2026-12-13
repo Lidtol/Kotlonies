@@ -1,0 +1,20 @@
+meta {
+  name: Archivar colonia
+  type: http
+  seq: 4
+}
+
+patch {
+  url: {{baseUrl}}/api/colonies/{{colonyId}}/archive
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+  test("queda archivada", function () {
+    expect(res.getBody().active).to.equal(false);
+  });
+}
