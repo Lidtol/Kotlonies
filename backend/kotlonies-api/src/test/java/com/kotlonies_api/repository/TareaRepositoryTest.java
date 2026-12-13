@@ -5,6 +5,7 @@ import com.kotlonies_api.model.Colony;
 import com.kotlonies_api.model.EstadoTarea;
 import com.kotlonies_api.model.Tarea;
 import com.kotlonies_api.model.TipoTarea;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,6 +21,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("test")
 @Transactional
 class TareaRepositoryTest {
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Autowired
     private TareaRepository tareaRepository;
@@ -45,7 +49,11 @@ class TareaRepositoryTest {
 
         Tarea guardada = tareaRepository.saveAndFlush(tarea);
 
+        // Vaciar la caché de primer nivel: lo siguiente se lee de la base de datos
+        entityManager.clear();
         Tarea encontrada = tareaRepository.findById(guardada.getId()).orElseThrow();
+        // Es otro objeto: se ha leído de la base de datos, no de la caché
+        assertThat(encontrada).isNotSameAs(guardada);
         assertThat(encontrada.getTitulo()).isEqualTo("Visita veterinaria");
         assertThat(encontrada.getColony().getName()).isEqualTo("Colonia Tareas");
     }
@@ -61,6 +69,7 @@ class TareaRepositoryTest {
 
         tareaRepository.saveAllAndFlush(List.of(tarea2, tarea1, tarea3));
 
+        entityManager.clear();
         List<Tarea> ordenadas = tareaRepository.findAllByOrderByFechaHoraAsc();
 
         assertThat(ordenadas).extracting(Tarea::getTitulo)
@@ -76,6 +85,7 @@ class TareaRepositoryTest {
         tareaRepository.delete(tarea);
         tareaRepository.flush();
 
+        entityManager.clear();
         assertThat(tareaRepository.findById(tarea.getId())).isEmpty();
     }
 

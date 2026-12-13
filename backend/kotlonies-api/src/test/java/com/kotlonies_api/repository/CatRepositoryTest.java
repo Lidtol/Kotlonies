@@ -2,6 +2,7 @@ package com.kotlonies_api.repository;
 
 import com.kotlonies_api.model.Cat;
 import com.kotlonies_api.model.Colony;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,6 +18,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("test")
 @Transactional
 class CatRepositoryTest {
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Autowired
     private CatRepository catRepository;
@@ -39,7 +43,11 @@ class CatRepositoryTest {
 
         Cat guardado = catRepository.saveAndFlush(gato);
 
+        // Vaciar la caché de primer nivel: lo siguiente se lee de la base de datos
+        entityManager.clear();
         Cat encontrado = catRepository.findById(guardado.getId()).orElseThrow();
+        // Es otro objeto: se ha leído de la base de datos, no de la caché
+        assertThat(encontrado).isNotSameAs(guardado);
         assertThat(encontrado.getName()).isEqualTo("Milo");
         assertThat(encontrado.getColony()).isNotNull();
         assertThat(encontrado.getColony().getName()).isEqualTo("Colonia Gatos");
@@ -52,6 +60,7 @@ class CatRepositoryTest {
         catRepository.saveAndFlush(gatoConEstado(colonia, "Mochi", "EN_ADOPCION"));
         catRepository.saveAndFlush(gatoConEstado(colonia, "Pipa", "EN_COLONIA"));
 
+        entityManager.clear();
         List<Cat> gatosEnColonia = catRepository.findAll().stream()
                 .filter(cat -> "EN_COLONIA".equals(cat.getStatus()))
                 .toList();
@@ -68,6 +77,7 @@ class CatRepositoryTest {
         catRepository.delete(gato);
         catRepository.flush();
 
+        entityManager.clear();
         assertThat(catRepository.findById(gato.getId())).isEmpty();
     }
 

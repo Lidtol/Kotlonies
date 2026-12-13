@@ -1,6 +1,7 @@
 package com.kotlonies_api.repository;
 
 import com.kotlonies_api.model.Colony;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,6 +18,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ColonyRepositoryTest {
 
     @Autowired
+    private EntityManager entityManager;
+
+    @Autowired
     private ColonyRepository colonyRepository;
 
     @Test
@@ -24,9 +28,13 @@ class ColonyRepositoryTest {
         Colony colonia = new Colony("Colonia Norte", "Descripcion", "Sevilla", true);
 
         Colony guardada = colonyRepository.saveAndFlush(colonia);
+        // Vaciar la caché de primer nivel: lo siguiente se lee de la base de datos
+        entityManager.clear();
         Optional<Colony> encontrada = colonyRepository.findById(guardada.getId());
 
         assertThat(encontrada).isPresent();
+        // Es otro objeto: se ha leído de la base de datos, no de la caché
+        assertThat(encontrada.get()).isNotSameAs(guardada);
         assertThat(encontrada.get().getName()).isEqualTo("Colonia Norte");
         assertThat(encontrada.get().getLocation()).isEqualTo("Sevilla");
     }
@@ -35,6 +43,7 @@ class ColonyRepositoryTest {
     void existsByNameIgnoreCase_shouldIgnoreCase() {
         colonyRepository.saveAndFlush(new Colony("Colonia Sur", "Desc", "Valencia", true));
 
+        entityManager.clear();
         boolean existe = colonyRepository.existsByNameIgnoreCase("COLONIA SUR");
 
         assertThat(existe).isTrue();
@@ -47,6 +56,7 @@ class ColonyRepositoryTest {
         colonyRepository.delete(colonia);
         colonyRepository.flush();
 
+        entityManager.clear();
         assertThat(colonyRepository.findById(colonia.getId())).isEmpty();
     }
 }

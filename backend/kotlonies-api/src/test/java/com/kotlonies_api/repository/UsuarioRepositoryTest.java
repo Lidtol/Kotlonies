@@ -2,6 +2,7 @@ package com.kotlonies_api.repository;
 
 import com.kotlonies_api.model.Usuario;
 import jakarta.persistence.PersistenceException;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,6 +21,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class UsuarioRepositoryTest {
 
     @Autowired
+    private EntityManager entityManager;
+
+    @Autowired
     private UsuarioRepository usuarioRepository;
 
     @Test
@@ -28,9 +32,13 @@ class UsuarioRepositoryTest {
 
         Usuario guardado = usuarioRepository.saveAndFlush(usuario);
 
+        // Vaciar la caché de primer nivel: lo siguiente se lee de la base de datos
+        entityManager.clear();
         Optional<Usuario> encontrado = usuarioRepository.findById(guardado.getId());
 
         assertThat(encontrado).isPresent();
+        // Es otro objeto: se ha leído de la base de datos, no de la caché
+        assertThat(encontrado.get()).isNotSameAs(guardado);
         assertThat(encontrado.get().getEmail()).isEqualTo("ana@kotlonies.test");
         assertThat(encontrado.get().getRol()).isEqualTo("ADMIN");
     }
@@ -40,6 +48,7 @@ class UsuarioRepositoryTest {
         Usuario usuario = new Usuario(null, "Pedro", "pedro@kotlonies.test", "hash", "CUIDADOR", true);
         usuarioRepository.saveAndFlush(usuario);
 
+        entityManager.clear();
         Optional<Usuario> encontrado = usuarioRepository.findByEmailIgnoreCase("PEDRO@KOTLONIES.TEST");
 
         assertThat(encontrado).isPresent();
@@ -50,6 +59,7 @@ class UsuarioRepositoryTest {
     void existsByEmailIgnoreCase_shouldReturnTrueForEquivalentEmails() {
         usuarioRepository.saveAndFlush(new Usuario(null, "Lola", "lola@kotlonies.test", "hash", "CONSULTA", true));
 
+        entityManager.clear();
         boolean existe = usuarioRepository.existsByEmailIgnoreCase("LOLA@KOTLONIES.TEST");
 
         assertThat(existe).isTrue();
@@ -72,6 +82,7 @@ class UsuarioRepositoryTest {
         usuarioRepository.delete(usuario);
         usuarioRepository.flush();
 
+        entityManager.clear();
         assertThat(usuarioRepository.findById(usuario.getId())).isEmpty();
     }
 }

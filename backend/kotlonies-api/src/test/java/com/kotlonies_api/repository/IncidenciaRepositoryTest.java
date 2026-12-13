@@ -6,6 +6,7 @@ import com.kotlonies_api.model.Incidencia;
 import com.kotlonies_api.model.PrioridadIncidencia;
 import com.kotlonies_api.model.TipoIncidencia;
 import com.kotlonies_api.model.EstadoIncidencia;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +22,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("test")
 @Transactional
 class IncidenciaRepositoryTest {
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Autowired
     private IncidenciaRepository incidenciaRepository;
@@ -46,7 +50,11 @@ class IncidenciaRepositoryTest {
 
         Incidencia guardada = incidenciaRepository.saveAndFlush(incidencia);
 
+        // Vaciar la caché de primer nivel: lo siguiente se lee de la base de datos
+        entityManager.clear();
         Incidencia encontrada = incidenciaRepository.findById(guardada.getId()).orElseThrow();
+        // Es otro objeto: se ha leído de la base de datos, no de la caché
+        assertThat(encontrada).isNotSameAs(guardada);
         assertThat(encontrada.getTitulo()).isEqualTo("Necesita revisión");
         assertThat(encontrada.getCat()).isNotNull();
         assertThat(encontrada.getColony()).isNotNull();
@@ -62,6 +70,7 @@ class IncidenciaRepositoryTest {
         incidenciaRepository.saveAndFlush(incidenciaPara(gatoA, coloniaA, "Incidencia A"));
         incidenciaRepository.saveAndFlush(incidenciaPara(gatoB, coloniaB, "Incidencia B"));
 
+        entityManager.clear();
         List<Incidencia> incidencias = incidenciaRepository.findAll().stream()
                 .filter(i -> i.getColony() != null && i.getColony().getId().equals(coloniaA.getId()))
                 .toList();
@@ -79,6 +88,7 @@ class IncidenciaRepositoryTest {
         incidenciaRepository.delete(incidencia);
         incidenciaRepository.flush();
 
+        entityManager.clear();
         assertThat(incidenciaRepository.findById(incidencia.getId())).isEmpty();
     }
 
