@@ -21,6 +21,7 @@ import java.util.Map;
  * - MethodArgumentNotValidException (@Valid en los DTO)       -> 400
  * - HttpMessageNotReadableException (JSON mal formado)        -> 400
  * - DuplicateColonyNameException                              -> 409
+ * - TransicionNoPermitidaException (cambio de estado inválido) -> 409
  * - CredencialesInvalidasException / AuthenticationException  -> 401
  * - AccessDeniedException (@PreAuthorize)                     -> 403
  */
@@ -134,6 +135,15 @@ public class GlobalExceptionHandler {
 
         @ExceptionHandler(DuplicateColonyNameException.class)
         public ResponseEntity<Map<String, String>> manejarColoniaDuplicada(DuplicateColonyNameException exception) {
+                Map<String, String> respuesta = new LinkedHashMap<>();
+                respuesta.put("error", "Conflicto");
+                respuesta.put("mensaje", exception.getMessage());
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(respuesta);
+        }
+
+        @ExceptionHandler(TransicionNoPermitidaException.class)
+        public ResponseEntity<Map<String, String>> manejarTransicionNoPermitida(
+                        TransicionNoPermitidaException exception) {
                 Map<String, String> respuesta = new LinkedHashMap<>();
                 respuesta.put("error", "Conflicto");
                 respuesta.put("mensaje", exception.getMessage());

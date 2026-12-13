@@ -3,8 +3,10 @@ package com.kotlonies_api.service;
 import com.kotlonies_api.dto.IncidenciaRequest;
 import com.kotlonies_api.dto.IncidenciaResponse;
 import com.kotlonies_api.exception.RecursoNoEncontradoException;
+import com.kotlonies_api.exception.TransicionNoPermitidaException;
 import com.kotlonies_api.model.Cat;
 import com.kotlonies_api.model.Colony;
+import com.kotlonies_api.model.EstadoIncidencia;
 import com.kotlonies_api.model.Incidencia;
 import com.kotlonies_api.repository.CatRepository;
 import com.kotlonies_api.repository.ColonyRepository;
@@ -47,6 +49,12 @@ public class IncidenciaService {
 
     @Transactional
     public IncidenciaResponse create(IncidenciaRequest request) {
+        if (request.estado() != EstadoIncidencia.INICIAL) {
+            throw new TransicionNoPermitidaException(
+                "Una incidencia nueva tiene que empezar en " + EstadoIncidencia.INICIAL
+            );
+        }
+
         Incidencia incidencia = new Incidencia();
 
         apply(incidencia, request);
@@ -60,6 +68,10 @@ public class IncidenciaService {
     public IncidenciaResponse update(Long id, IncidenciaRequest request) {
         Incidencia incidencia = findOrThrow(id);
 
+        // Se comprueba antes de tocar nada: si el cambio de estado no está
+        // permitido, la incidencia se queda exactamente como estaba.
+        comprobarTransicion(incidencia.getEstado(), request.estado());
+
         apply(incidencia, request);
 
         return IncidenciaResponse.from(incidencia);
@@ -68,6 +80,22 @@ public class IncidenciaService {
     @Transactional
     public void delete(Long id) {
         incidenciaRepository.delete(findOrThrow(id));
+    }
+
+    /**
+     * Las reglas de qué estado puede seguir a cuál están en el enum
+     * EstadoIncidencia; aquí solo se aplican y se explica el error.
+     */
+    private void comprobarTransicion(EstadoIncidencia actual, EstadoIncidencia nuevo) {
+        if (!actual.puedePasarA(nuevo)) {
+            String posibles = actual.siguientes().isEmpty()
+                ? "ninguno, es un estado final"
+                : actual.siguientes().stream().map(Enum::name).sorted().toList().toString();
+            throw new TransicionNoPermitidaException(
+                "Una incidencia no puede pasar de " + actual + " a " + nuevo
+                    + ". Estados posibles desde " + actual + ": " + posibles
+            );
+        }
     }
 
     private Incidencia findOrThrow(Long id) {
