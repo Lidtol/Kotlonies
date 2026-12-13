@@ -1,0 +1,22 @@
+meta {
+  name: Completar una tarea ya completada (409)
+  type: http
+  seq: 3
+}
+
+patch {
+  url: {{baseUrl}}/api/tareas/{{tareaId}}/completar
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 409", function () {
+    expect(res.getStatus()).to.equal(409);
+  });
+}
+
+docs {
+  EstadoTarea solo permite PENDIENTE -> COMPLETADA y COMPLETADA -> PENDIENTE.
+  Completar otra vez indica que el cliente tiene datos desactualizados.
+}

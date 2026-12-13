@@ -204,6 +204,21 @@ Consultar está permitido a los tres roles; crear, editar y borrar, a `ADMIN` y 
 
 Cada respuesta lleva la cabecera `X-Correlation-ID`. Si el cliente la envía (letras, números, `.`, `_` o `-`, hasta 64 caracteres) se reutiliza; si no, se genera un UUID. El mismo identificador aparece entre corchetes en todas las líneas de log de esa petición, así que un error que ve el usuario se puede localizar en el log buscando ese valor.
 
+### Colección de Bruno para la demo
+
+En [`bruno/`](bruno/) hay una colección de [Bruno](https://www.usebruno.com/) con el flujo completo de la demo: token CSRF y login, CRUD de colonias, gatos y tareas, un error 400 de validación, dos 409 (nombre repetido y cambio de estado no permitido), un 403 por rol con un usuario `CONSULTA` y la limpieza final.
+
+1. En Bruno: *Open Collection* → carpeta `bruno/`.
+2. Elige el entorno **Local** y rellena el secreto `adminPassword` (la contraseña de `APP_BOOTSTRAP_ADMIN_PASSWORD`).
+3. Lanza la colección con el *Runner*, o desde la terminal:
+
+```bash
+cd bruno
+npx @usebruno/cli run --env Local --env-var adminPassword=TU_CONTRASEÑA
+```
+
+Cada ejecución usa un sufijo único en los nombres, así que se puede repetir sin borrar la base de datos.
+
 ---
 
 <p align="center">🐾 ･ ･ ･ 🐾 ･ ･ ･ 🐾</p>

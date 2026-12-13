@@ -1,0 +1,17 @@
+meta {
+  name: Consultar gato
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/cats/{{catId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 200", function () {
+    expect(res.getStatus()).to.equal(200);
+  });
+}

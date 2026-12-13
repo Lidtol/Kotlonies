@@ -1,0 +1,43 @@
+meta {
+  name: Crear tarea
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/tareas
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "titulo": "Dar de comer a la colonia",
+    "descripcion": "Pienso y agua limpia",
+    "tipo": "ALIMENTACION",
+    "fechaHora": "{{fechaTarea}}",
+    "catId": {{catId}},
+    "colonyId": {{colonyId}}
+  }
+}
+
+script:pre-request {
+  // Mañana a esta hora, en formato LocalDateTime (sin zona horaria).
+  const manana = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  bru.setVar("fechaTarea", manana.toISOString().slice(0, 19));
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setVar("tareaId", res.getBody().id);
+  }
+}
+
+tests {
+  test("responde 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+  test("empieza PENDIENTE", function () {
+    expect(res.getBody().estado).to.equal("PENDIENTE");
+  });
+}

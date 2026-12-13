@@ -1,0 +1,34 @@
+meta {
+  name: Crear colonia
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/colonies
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Colonia demo {{sufijo}}",
+    "description": "Colonia creada desde la colección de Bruno",
+    "location": "Parque del Oeste"
+  }
+}
+
+script:post-response {
+  if (res.getStatus() === 201) {
+    bru.setVar("colonyId", res.getBody().id);
+  }
+}
+
+tests {
+  test("responde 201", function () {
+    expect(res.getStatus()).to.equal(201);
+  });
+  test("la cabecera Location apunta a la colonia nueva", function () {
+    expect(res.getHeader("location")).to.match(new RegExp("/api/colonies/" + res.getBody().id + "$"));
+  });
+}

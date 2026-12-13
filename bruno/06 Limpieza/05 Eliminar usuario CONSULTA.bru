@@ -1,0 +1,17 @@
+meta {
+  name: Eliminar usuario CONSULTA
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/api/usuarios/{{consultaId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("responde 204", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}
