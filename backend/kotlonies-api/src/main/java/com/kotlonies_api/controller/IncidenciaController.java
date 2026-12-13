@@ -6,12 +6,13 @@ import com.kotlonies_api.service.IncidenciaService;
 
 import jakarta.validation.Valid;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+
+import static com.kotlonies_api.controller.UbicacionRecurso.ubicacion;
 
 @RestController
 @RequestMapping("/api/incidencias")
@@ -42,9 +43,8 @@ public class IncidenciaController {
     public ResponseEntity<IncidenciaResponse> create(
         @Valid @RequestBody IncidenciaRequest request
     ) {
-        return ResponseEntity
-            .status(HttpStatus.CREATED)
-            .body(incidenciaService.create(request));
+        IncidenciaResponse creada = incidenciaService.create(request);
+        return ResponseEntity.created(ubicacion(creada.id())).body(creada);
     }
 
     @PutMapping("/{id}")

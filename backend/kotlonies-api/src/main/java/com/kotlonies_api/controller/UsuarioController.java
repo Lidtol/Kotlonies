@@ -8,13 +8,14 @@ import com.kotlonies_api.service.UsuarioService;
 
 import jakarta.validation.Valid;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+
+import static com.kotlonies_api.controller.UbicacionRecurso.ubicacion;
 
 @RestController
 @RequestMapping("/api/usuarios")
@@ -71,7 +72,7 @@ public class UsuarioController {
         Usuario creado = service.crear(request);
 
         return ResponseEntity
-                .status(HttpStatus.CREATED)
+                .created(ubicacion(creado.getId()))
                 .body(UsuarioPublico.from(creado));
     }
 
