@@ -37,6 +37,14 @@ class OpenApiIntegrationTest extends ControllerIntegrationTestSupport {
     }
 
     @Test
+    void lasOperacionesEstanDocumentadas() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/cats/{id}'].get.summary").isNotEmpty())
+                .andExpect(jsonPath("$.paths['/api/cats/{id}'].get.responses['404']").exists())
+                .andExpect(jsonPath("$.paths['/api/colonies'].post.responses['409']").exists());
+    }
+
+    @Test
     void swaggerUiEsPublica() throws Exception {
         mockMvc.perform(get("/swagger-ui/index.html"))
                 .andExpect(status().isOk());

@@ -4,6 +4,10 @@ import com.kotlonies_api.dto.LoginRequest;
 import com.kotlonies_api.dto.LoginResponse;
 import com.kotlonies_api.model.Usuario;
 import com.kotlonies_api.service.AuthService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -15,6 +19,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+@Tag(name = "Autenticación", description = "Inicio y cierre de sesión")
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -25,6 +30,13 @@ public class AuthController {
         this.authService = authService;
     }
 
+    @Operation(summary = "Iniciar sesión", description = "Comprueba email y contraseña y crea la sesión (cookie JSESSIONID). Necesita el token CSRF.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Sesión iniciada; devuelve los datos del usuario"),
+            @ApiResponse(responseCode = "400", description = "Datos no válidos"),
+            @ApiResponse(responseCode = "401", description = "Credenciales incorrectas o cuenta desactivada"),
+            @ApiResponse(responseCode = "403", description = "Falta el token CSRF")
+    })
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(
             @Valid @RequestBody LoginRequest request,
@@ -61,11 +73,20 @@ public class AuthController {
         return ResponseEntity.ok(LoginResponse.from(usuario));
     }
 
+    @Operation(summary = "Usuario de la sesión actual", description = "Devuelve el usuario autenticado. Lo usa el frontend al recargar la página.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Correcto"),
+            @ApiResponse(responseCode = "401", description = "No hay sesión iniciada")
+    })
     @GetMapping("/sesion")
     public ResponseEntity<LoginResponse> sesion() {
         return ResponseEntity.ok(LoginResponse.from(authService.obtenerSesionActual()));
     }
 
+    @Operation(summary = "Cerrar sesión", description = "Invalida la sesión actual.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Hecho, sin contenido")
+    })
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request) {
         SecurityContextHolder.clearContext();
