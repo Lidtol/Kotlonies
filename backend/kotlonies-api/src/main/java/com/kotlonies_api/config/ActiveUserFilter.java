@@ -34,9 +34,12 @@ import java.util.stream.Collectors;
 public class ActiveUserFilter extends OncePerRequestFilter {
 
     private final UsuarioRepository usuarioRepository;
+    private final SecurityErrorHandler securityErrorHandler;
 
-    public ActiveUserFilter(UsuarioRepository usuarioRepository) {
+    public ActiveUserFilter(UsuarioRepository usuarioRepository,
+                            SecurityErrorHandler securityErrorHandler) {
         this.usuarioRepository = usuarioRepository;
+        this.securityErrorHandler = securityErrorHandler;
     }
 
     @Override
@@ -80,8 +83,11 @@ public class ActiveUserFilter extends OncePerRequestFilter {
                     session.invalidate();
                 }
 
-                response.sendError(
-                        HttpStatus.UNAUTHORIZED.value(),
+                securityErrorHandler.escribir(
+                        request,
+                        response,
+                        HttpStatus.UNAUTHORIZED,
+                        "Sesión no válida",
                         "La sesión ya no es válida. Inicia sesión nuevamente."
                 );
 

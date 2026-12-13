@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasItems;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -42,6 +43,15 @@ class OpenApiIntegrationTest extends ControllerIntegrationTestSupport {
                 .andExpect(jsonPath("$.paths['/api/cats/{id}'].get.summary").isNotEmpty())
                 .andExpect(jsonPath("$.paths['/api/cats/{id}'].get.responses['404']").exists())
                 .andExpect(jsonPath("$.paths['/api/colonies'].post.responses['409']").exists());
+    }
+
+    @Test
+    void losListadosDocumentanSusFiltrosYLaPaginacion() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(jsonPath("$.paths['/api/cats'].get.parameters[*].name",
+                        hasItems("colonyId", "status", "page", "size", "sort")))
+                .andExpect(jsonPath("$.paths['/api/usuarios'].post.responses['409']").exists())
+                .andExpect(jsonPath("$.paths['/api/incidencias/{id}'].put.responses['409']").exists());
     }
 
     @Test

@@ -6,7 +6,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -33,15 +32,19 @@ import java.util.function.Supplier;
  *   en la cabecera X-XSRF-TOKEN.
  * - Permisos por rol con @PreAuthorize en los controladores.
  * - ActiveUserFilter invalida la sesión si el usuario se desactiva o se borra.
+ * - SecurityErrorHandler escribe los 401/403 con el formato de ApiError.
  */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
 
     private final UsuarioRepository usuarioRepository;
+    private final SecurityErrorHandler securityErrorHandler;
 
-    public SecurityConfig(UsuarioRepository usuarioRepository) {
+    public SecurityConfig(UsuarioRepository usuarioRepository,
+                          SecurityErrorHandler securityErrorHandler) {
         this.usuarioRepository = usuarioRepository;
+        this.securityErrorHandler = securityErrorHandler;
     }
 
     @Bean
@@ -68,16 +71,13 @@ public class SecurityConfig {
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .anyRequest().authenticated()
                 )
+                // 401 y 403 con el mismo JSON que el resto de errores (ApiError).
                 .exceptionHandling(handling -> handling
-                        .authenticationEntryPoint((request, response, ex) ->
-                                response.sendError(HttpStatus.UNAUTHORIZED.value())
-                        )
-                        .accessDeniedHandler((request, response, ex) ->
-                                response.sendError(HttpStatus.FORBIDDEN.value())
-                        )
+                        .authenticationEntryPoint(securityErrorHandler)
+                        .accessDeniedHandler(securityErrorHandler)
                 )
                 .addFilterBefore(
-                        new ActiveUserFilter(usuarioRepository),
+                        new ActiveUserFilter(usuarioRepository, securityErrorHandler),
                         CsrfFilter.class
                 )
                 .formLogin(form -> form.disable())

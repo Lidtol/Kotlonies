@@ -4,20 +4,25 @@ package com.kotlonies_api.controller;
 import com.kotlonies_api.dto.ColonyRequest;
 import com.kotlonies_api.dto.ColonyResponse;
 import com.kotlonies_api.service.ColonyService;
+import com.kotlonies_api.dto.PaginaResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+
 
 import jakarta.validation.Valid;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+
+import static com.kotlonies_api.controller.UbicacionRecurso.ubicacion;
 
 @Tag(name = "Colonias", description = "Colonias felinas")
 @RestController
@@ -31,16 +36,26 @@ public class ColonyController {
     }
 
     // ADMIN, CUIDADOR y CONSULTA pueden consultar colonias.
-    @Operation(summary = "Listar colonias", description = "Roles: ADMIN, CUIDADOR y CONSULTA.")
+    // Filtro opcional: ?active=true (activas) o ?active=false (archivadas).
+    // Con ?page= o ?size= devuelve una PaginaResponse; sin ellos, un array.
+    @Operation(summary = "Listar colonias", description = "Roles: ADMIN, CUIDADOR y CONSULTA. Filtro opcional: active. Orden con sort. Con page o size devuelve una PaginaResponse; sin ellos, un array.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Correcto"),
+            @ApiResponse(responseCode = "400", description = "Parámetro mal formado u orden no permitido"),
             @ApiResponse(responseCode = "401", description = "No hay sesión iniciada"),
             @ApiResponse(responseCode = "403", description = "El rol no tiene permiso o falta el token CSRF")
     })
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'CUIDADOR', 'CONSULTA')")
-    public ResponseEntity<List<ColonyResponse>> list() {
-        return ResponseEntity.ok(service.list());
+    public ResponseEntity<?> list(
+            @RequestParam(required = false) Boolean active,
+            @ParameterObject Pageable pageable,
+            HttpServletRequest request
+    ) {
+        if (Paginacion.solicitada(request)) {
+            return ResponseEntity.ok(PaginaResponse.de(service.buscar(active, pageable)));
+        }
+        return ResponseEntity.ok(service.buscar(active, pageable.getSort()));
     }
 
     @Operation(summary = "Consultar una colonia", description = "Roles: ADMIN, CUIDADOR y CONSULTA.")
@@ -60,7 +75,7 @@ public class ColonyController {
     // ADMIN y CUIDADOR pueden crear colonias.
     @Operation(summary = "Crear una colonia", description = "Roles: ADMIN y CUIDADOR. El nombre no se puede repetir.")
     @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Creado. La respuesta incluye el recurso nuevo"),
+            @ApiResponse(responseCode = "201", description = "Creado. La cabecera Location apunta al recurso nuevo"),
             @ApiResponse(responseCode = "400", description = "Datos no válidos"),
             @ApiResponse(responseCode = "401", description = "No hay sesión iniciada"),
             @ApiResponse(responseCode = "403", description = "El rol no tiene permiso o falta el token CSRF"),
@@ -71,9 +86,8 @@ public class ColonyController {
     public ResponseEntity<ColonyResponse> create(
             @Valid @RequestBody ColonyRequest request
     ) {
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(service.create(request));
+        ColonyResponse creada = service.create(request);
+        return ResponseEntity.created(ubicacion(creada.id())).body(creada);
     }
 
     // ADMIN y CUIDADOR pueden modificar colonias,

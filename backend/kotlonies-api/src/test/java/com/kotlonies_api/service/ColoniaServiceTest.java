@@ -7,6 +7,12 @@ import com.kotlonies_api.exception.DuplicateColonyNameException;
 import com.kotlonies_api.model.Colony;
 import com.kotlonies_api.repository.ColonyRepository;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+
+import static org.mockito.ArgumentMatchers.eq;
+
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -34,7 +40,7 @@ class ColoniaServiceTest {
         Colony colonia1 = new Colony("La Primavera", "Descripcion 1", "Norte", true);
         Colony colonia2 = new Colony("El Roble", "Descripcion 2", "Sur", false);
 
-        when(repository.findAll()).thenReturn(List.of(colonia1, colonia2));
+        when(repository.findAll(ArgumentMatchers.<Specification<Colony>>any(), eq(Sort.by("id")))).thenReturn(List.of(colonia1, colonia2));
 
         List<ColonyResponse> resultado = colonyService.list();
 
@@ -44,7 +50,7 @@ class ColoniaServiceTest {
         assertTrue(resultado.get(0).active());
         assertFalse(resultado.get(1).active());
 
-        verify(repository).findAll();
+        verify(repository).findAll(ArgumentMatchers.<Specification<Colony>>any(), eq(Sort.by("id")));
     }
 
     @Test

@@ -4,19 +4,24 @@ package com.kotlonies_api.controller;
 import com.kotlonies_api.dto.CatRequest;
 import com.kotlonies_api.dto.CatResponse;
 import com.kotlonies_api.service.CatService;
+import com.kotlonies_api.dto.PaginaResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+
 
 import jakarta.validation.Valid;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
+
+import static com.kotlonies_api.controller.UbicacionRecurso.ubicacion;
 
 @Tag(name = "Gatos", description = "Gatos de las colonias")
 @RestController
@@ -30,16 +35,27 @@ public class CatController {
     }
 
     // ADMIN, CUIDADOR y CONSULTA pueden consultar gatos.
-    @Operation(summary = "Listar gatos", description = "Roles: ADMIN, CUIDADOR y CONSULTA.")
+    // Filtros opcionales: ?colonyId=3&status=EN_ADOPCION. Orden: ?sort=name,desc.
+    // Con ?page= o ?size= devuelve una PaginaResponse; sin ellos, un array.
+    @Operation(summary = "Listar gatos", description = "Roles: ADMIN, CUIDADOR y CONSULTA. Filtros opcionales: colonyId y status. Orden con sort. Con page o size devuelve una PaginaResponse; sin ellos, un array.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Correcto"),
+            @ApiResponse(responseCode = "400", description = "Parámetro mal formado u orden no permitido"),
             @ApiResponse(responseCode = "401", description = "No hay sesión iniciada"),
             @ApiResponse(responseCode = "403", description = "El rol no tiene permiso o falta el token CSRF")
     })
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'CUIDADOR', 'CONSULTA')")
-    public ResponseEntity<List<CatResponse>> findAll() {
-        return ResponseEntity.ok(catService.findAll());
+    public ResponseEntity<?> findAll(
+            @RequestParam(required = false) Long colonyId,
+            @RequestParam(required = false) String status,
+            @ParameterObject Pageable pageable,
+            HttpServletRequest request
+    ) {
+        if (Paginacion.solicitada(request)) {
+            return ResponseEntity.ok(PaginaResponse.de(catService.buscar(colonyId, status, pageable)));
+        }
+        return ResponseEntity.ok(catService.buscar(colonyId, status, pageable.getSort()));
     }
 
     @Operation(summary = "Consultar un gato", description = "Roles: ADMIN, CUIDADOR y CONSULTA.")
@@ -59,7 +75,7 @@ public class CatController {
     // ADMIN y CUIDADOR pueden crear gatos.
     @Operation(summary = "Crear un gato", description = "Roles: ADMIN y CUIDADOR. Un gato EN_COLONIA debe tener colonia.")
     @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Creado. La respuesta incluye el recurso nuevo"),
+            @ApiResponse(responseCode = "201", description = "Creado. La cabecera Location apunta al recurso nuevo"),
             @ApiResponse(responseCode = "400", description = "Datos no válidos"),
             @ApiResponse(responseCode = "401", description = "No hay sesión iniciada"),
             @ApiResponse(responseCode = "403", description = "El rol no tiene permiso o falta el token CSRF"),
@@ -70,9 +86,8 @@ public class CatController {
     public ResponseEntity<CatResponse> create(
             @Valid @RequestBody CatRequest request
     ) {
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(catService.create(request));
+        CatResponse creado = catService.create(request);
+        return ResponseEntity.created(ubicacion(creado.id())).body(creado);
     }
 
     // ADMIN y CUIDADOR pueden modificar gatos.

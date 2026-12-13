@@ -12,13 +12,14 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+
+import static com.kotlonies_api.controller.UbicacionRecurso.ubicacion;
 
 @Tag(name = "Usuarios", description = "Gestión de usuarios (solo ADMIN)")
 @RestController
@@ -85,10 +86,11 @@ public class UsuarioController {
 
     @Operation(summary = "Crear un usuario", description = "Roles: solo ADMIN. La contraseña se guarda cifrada con BCrypt.")
     @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Creado. La respuesta incluye el recurso nuevo"),
-            @ApiResponse(responseCode = "400", description = "Datos no válidos o correo ya registrado"),
+            @ApiResponse(responseCode = "201", description = "Creado. La cabecera Location apunta al recurso nuevo"),
+            @ApiResponse(responseCode = "400", description = "Datos no válidos"),
             @ApiResponse(responseCode = "401", description = "No hay sesión iniciada"),
-            @ApiResponse(responseCode = "403", description = "El rol no tiene permiso o falta el token CSRF")
+            @ApiResponse(responseCode = "403", description = "El rol no tiene permiso o falta el token CSRF"),
+            @ApiResponse(responseCode = "409", description = "Ya existe un usuario con ese correo")
     })
     @PostMapping
     public ResponseEntity<UsuarioPublico> crear(
@@ -97,17 +99,18 @@ public class UsuarioController {
         Usuario creado = service.crear(request);
 
         return ResponseEntity
-                .status(HttpStatus.CREATED)
+                .created(ubicacion(creado.getId()))
                 .body(UsuarioPublico.from(creado));
     }
 
     @Operation(summary = "Modificar un usuario", description = "Roles: solo ADMIN. Un ADMIN no puede quitarse sus propios permisos ni dejar la aplicación sin administradores.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Correcto"),
-            @ApiResponse(responseCode = "400", description = "Datos no válidos, correo repetido o se quitaría el último ADMIN"),
+            @ApiResponse(responseCode = "400", description = "Datos no válidos o se quitaría el último ADMIN"),
             @ApiResponse(responseCode = "401", description = "No hay sesión iniciada"),
             @ApiResponse(responseCode = "403", description = "El rol no tiene permiso o falta el token CSRF"),
-            @ApiResponse(responseCode = "404", description = "El usuario no existe")
+            @ApiResponse(responseCode = "404", description = "El usuario no existe"),
+            @ApiResponse(responseCode = "409", description = "Ya existe otro usuario con ese correo")
     })
     @PutMapping("/{id}")
     public ResponseEntity<UsuarioPublico> actualizar(

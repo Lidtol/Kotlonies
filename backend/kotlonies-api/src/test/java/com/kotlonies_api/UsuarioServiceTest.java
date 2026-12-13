@@ -4,6 +4,7 @@ package com.kotlonies_api.service;
 import com.kotlonies_api.dto.UsuarioRequest;
 import com.kotlonies_api.dto.UsuarioUpdateRequest;
 import com.kotlonies_api.exception.RecursoNoEncontradoException;
+import com.kotlonies_api.exception.EmailDuplicadoException;
 import com.kotlonies_api.model.Usuario;
 import com.kotlonies_api.repository.UsuarioRepository;
 
@@ -93,7 +94,7 @@ class UsuarioServiceTest {
                 .thenReturn(true);
 
         assertThrows(
-                IllegalArgumentException.class,
+                EmailDuplicadoException.class,
                 () -> usuarioService.crear(request)
         );
 

@@ -11,11 +11,18 @@ import com.kotlonies_api.repository.CatRepository;
 import com.kotlonies_api.repository.ColonyRepository;
 import com.kotlonies_api.repository.TareaRepository;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+
+import static org.mockito.ArgumentMatchers.eq;
+
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.kotlonies_api.exception.RecursoNoEncontradoException;
+import com.kotlonies_api.exception.TransicionNoPermitidaException;
 
 import java.lang.reflect.Field;
 import java.time.LocalDateTime;
@@ -62,7 +69,7 @@ class TareaServiceTest {
         tarea2.setFechaHora(segunda);
         tarea2.setEstado(EstadoTarea.COMPLETADA);
 
-        when(tareaRepository.findAllByOrderByFechaHoraAsc()).thenReturn(List.of(tarea1, tarea2));
+        when(tareaRepository.findAll(ArgumentMatchers.<Specification<Tarea>>any(), eq(Sort.by("fechaHora").and(Sort.by("id"))))).thenReturn(List.of(tarea1, tarea2));
 
         List<TareaResponse> resultado = tareaService.findAll();
 
@@ -71,7 +78,7 @@ class TareaServiceTest {
         assertEquals("Visita", resultado.get(1).titulo());
         assertEquals(primera, resultado.get(0).fechaHora());
 
-        verify(tareaRepository).findAllByOrderByFechaHoraAsc();
+        verify(tareaRepository).findAll(ArgumentMatchers.<Specification<Tarea>>any(), eq(Sort.by("fechaHora").and(Sort.by("id"))));
     }
 
     @Test
@@ -343,5 +350,55 @@ class TareaServiceTest {
         } catch (ReflectiveOperationException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    @Test
+    void completarUnaTareaYaCompletadaLanzaTransicionNoPermitida() {
+        Tarea tarea = new Tarea();
+        setId(tarea, 9L);
+        tarea.setTitulo("Hecha");
+        tarea.setTipo(TipoTarea.REVISION);
+        tarea.setFechaHora(LocalDateTime.of(2026, 10, 1, 9, 0));
+        tarea.setEstado(EstadoTarea.COMPLETADA);
+
+        when(tareaRepository.findById(9L)).thenReturn(Optional.of(tarea));
+
+        TransicionNoPermitidaException error = assertThrows(
+                TransicionNoPermitidaException.class,
+                () -> tareaService.completar(9L, true));
+
+        assertEquals("La tarea ya está COMPLETADA", error.getMessage());
+    }
+
+    @Test
+    void actualizarSinEstadoConservaElEstadoActual() {
+        Tarea tarea = new Tarea();
+        setId(tarea, 10L);
+        tarea.setTitulo("Con erata");
+        tarea.setTipo(TipoTarea.REVISION);
+        tarea.setFechaHora(LocalDateTime.of(2026, 10, 1, 9, 0));
+        tarea.setEstado(EstadoTarea.COMPLETADA);
+
+        TareaRequest request = new TareaRequest(
+                "Corregido", null, TipoTarea.REVISION,
+                LocalDateTime.of(2026, 10, 1, 9, 0), null, null, null);
+
+        when(tareaRepository.findById(10L)).thenReturn(Optional.of(tarea));
+
+        TareaResponse resultado = tareaService.update(10L, request);
+
+        assertEquals("Corregido", resultado.titulo());
+        assertEquals("COMPLETADA", resultado.estado());
+    }
+
+    @Test
+    void unaTareaNuevaNoPuedeEmpezarCompletada() {
+        TareaRequest request = new TareaRequest(
+                "Nueva", null, TipoTarea.REVISION,
+                LocalDateTime.of(2026, 10, 1, 9, 0), EstadoTarea.COMPLETADA, null, null);
+
+        assertThrows(TransicionNoPermitidaException.class, () -> tareaService.create(request));
+
+        verify(tareaRepository, never()).save(any(Tarea.class));
     }
 }
