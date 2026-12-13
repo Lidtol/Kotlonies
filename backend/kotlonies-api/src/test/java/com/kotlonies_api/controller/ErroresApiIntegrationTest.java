@@ -47,4 +47,34 @@ class ErroresApiIntegrationTest extends ControllerIntegrationTestSupport {
                 .andExpect(jsonPath("$.campos.name").isNotEmpty())
                 .andExpect(jsonPath("$.ruta").value("/api/colonies"));
     }
+
+    @Test
+    void coloniaConNombreRepetido_retorna409() throws Exception {
+        Usuario admin = crearUsuario("admin-errores-colonia@kotlonies.test", "ADMIN", true);
+        crearColonia("Colonia Repetida");
+
+        mockMvc.perform(post("/api/colonies")
+                        .with(user(admin.getEmail()).roles("ADMIN"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"colonia repetida\",\"location\":\"Sevilla\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflicto"));
+    }
+
+    @Test
+    void usuarioConEmailRepetido_retorna409() throws Exception {
+        Usuario admin = crearUsuario("admin-errores-email@kotlonies.test", "ADMIN", true);
+        crearUsuario("repetido@kotlonies.test", "CUIDADOR", true);
+
+        mockMvc.perform(post("/api/usuarios")
+                        .with(user(admin.getEmail()).roles("ADMIN"))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nombre\":\"Otro\",\"email\":\"REPETIDO@kotlonies.test\","
+                                + "\"password\":\"Password123!\",\"rol\":\"CUIDADOR\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("Ya existe un usuario con el correo REPETIDO@kotlonies.test"));
+    }
 }

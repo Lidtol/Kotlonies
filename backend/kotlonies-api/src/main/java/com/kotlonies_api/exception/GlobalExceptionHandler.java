@@ -1,6 +1,9 @@
 package com.kotlonies_api.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -22,13 +25,15 @@ import java.util.Map;
  * - IllegalArgumentException (reglas de negocio)              -> 400
  * - MethodArgumentNotValidException (@Valid en los DTO)       -> 400
  * - HttpMessageNotReadableException (JSON mal formado)        -> 400
- * - DataIntegrityViolationException                           -> 400
- * - DuplicateColonyNameException                              -> 409
+ * - RecursoDuplicadoException (colonia o correo repetidos)    -> 409
+ * - DataIntegrityViolationException (restricción de la BD)    -> 409
  * - CredencialesInvalidasException / AuthenticationException  -> 401
  * - AccessDeniedException (@PreAuthorize)                     -> 403
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+        private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
         @ExceptionHandler(RecursoNoEncontradoException.class)
         public ResponseEntity<ApiError> manejarNoEncontrado(
@@ -94,18 +99,30 @@ public class GlobalExceptionHandler {
                                 request);
         }
 
-        @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
-        public ResponseEntity<ApiError> manejarIntegridad(
-                        org.springframework.dao.DataIntegrityViolationException exception,
-                        HttpServletRequest request) {
-                return responder(HttpStatus.BAD_REQUEST, "Petición no válida",
-                                "Los datos violan las restricciones de la base de datos", request);
+        /**
+         * Nombre de colonia o correo repetidos: la petición es correcta pero
+         * choca con datos que ya existen, por eso es 409 y no 400.
+         */
+        @ExceptionHandler(RecursoDuplicadoException.class)
+        public ResponseEntity<ApiError> manejarDuplicado(
+                        RecursoDuplicadoException exception, HttpServletRequest request) {
+                return responder(HttpStatus.CONFLICT, "Conflicto", exception.getMessage(), request);
         }
 
-        @ExceptionHandler(DuplicateColonyNameException.class)
-        public ResponseEntity<ApiError> manejarColoniaDuplicada(
-                        DuplicateColonyNameException exception, HttpServletRequest request) {
-                return responder(HttpStatus.CONFLICT, "Conflicto", exception.getMessage(), request);
+        /**
+         * Última red de seguridad: si dos peticiones a la vez pasan la comprobación
+         * de duplicados del service, la restricción UNIQUE de la base de datos
+         * rechaza la segunda. No se devuelve el mensaje de la BD porque revela
+         * nombres de tablas, columnas e índices; solo se escribe en el log.
+         */
+        @ExceptionHandler(DataIntegrityViolationException.class)
+        public ResponseEntity<ApiError> manejarIntegridad(
+                        DataIntegrityViolationException exception, HttpServletRequest request) {
+                log.warn("Violación de integridad en {}: {}", request.getRequestURI(),
+                                exception.getMostSpecificCause().getMessage());
+                return responder(HttpStatus.CONFLICT, "Conflicto",
+                                "La operación choca con datos existentes (registro duplicado o en uso)",
+                                request);
         }
 
         private ResponseEntity<ApiError> responder(
