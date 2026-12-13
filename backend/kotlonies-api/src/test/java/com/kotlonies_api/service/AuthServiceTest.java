@@ -12,11 +12,16 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -93,6 +98,24 @@ class AuthServiceTest {
         );
 
         assertEquals("Correo o contraseña incorrectos", ex.getMessage());
+    }
+
+    @Test
+    void validarCredenciales_conUsuarioInexistente_compruebaIgualmenteUnHashBCrypt() {
+        // Usamos un BCrypt real (espiado) para comprobar que, aunque el email
+        // no exista, se ejecuta la misma comparación lenta que con un usuario real.
+        PasswordEncoder bcrypt = spy(new BCryptPasswordEncoder());
+        AuthService servicio = new AuthService(repository, bcrypt);
+
+        when(repository.findByEmailIgnoreCase("nobody@example.com"))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                CredencialesInvalidasException.class,
+                () -> servicio.validarCredenciales("nobody@example.com", "demoPass123")
+        );
+
+        verify(bcrypt).matches(eq("demoPass123"), startsWith("$2"));
     }
 
     @Test
