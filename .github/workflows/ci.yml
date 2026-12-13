@@ -31,8 +31,17 @@ jobs:
       - name: Dar permisos al Maven Wrapper
         run: chmod +x ./mvnw
 
-      - name: Run backend tests
-        run: ./mvnw --batch-mode test
+      # verify ejecuta los tests, genera el informe de JaCoCo y aplica
+      # jacoco:check (cobertura de ramas de los services >= 75 %).
+      - name: Run backend tests and coverage check
+        run: ./mvnw --batch-mode verify
+
+      - name: Subir informe de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: informe-jacoco
+          path: backend/kotlonies-api/target/site/jacoco/
 
   frontend-build:
     name: Frontend build
