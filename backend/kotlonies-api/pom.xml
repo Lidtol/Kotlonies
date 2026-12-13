@@ -59,6 +59,14 @@
             <artifactId>spring-boot-starter-jackson</artifactId>
         </dependency>
 
+        <!-- Documentación OpenAPI y Swagger UI (/swagger-ui.html).
+             La 3.2.0 está compilada contra Spring Boot 4.1.2, la misma versión del proyecto. -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>3.2.0</version>
+        </dependency>
+
         <!-- Validación -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
