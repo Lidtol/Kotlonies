@@ -132,6 +132,7 @@ APP_BOOTSTRAP_ADMIN_PASSWORD=una_contraseña_de_12_o_mas
 ```
 
 - El archivo `.env` está en el `.gitignore`, así que tus credenciales no se suben al repositorio.
+- `DB_PASSWORD` es obligatoria: no tiene valor por defecto, así que si falta la aplicación no arranca. Si tu MySQL local no tiene contraseña, déjala vacía (`DB_PASSWORD=`).
 - La contraseña del administrador inicial debe tener **al menos 12 caracteres**; si no, la aplicación no arranca.
 - Si no defines las variables del administrador, el backend arranca igualmente pero no crea ninguna cuenta (y aparece un aviso en el log).
 
