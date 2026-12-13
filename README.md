@@ -200,6 +200,10 @@ Todos los endpoints, salvo el login y el logout, requieren haber iniciado sesió
 
 Consultar está permitido a los tres roles; crear, editar y borrar, a `ADMIN` y `CUIDADOR`, salvo donde se indica. Todo `/api/usuarios` es solo para `ADMIN`.
 
+### Trazabilidad de peticiones
+
+Cada respuesta lleva la cabecera `X-Correlation-ID`. Si el cliente la envía (letras, números, `.`, `_` o `-`, hasta 64 caracteres) se reutiliza; si no, se genera un UUID. El mismo identificador aparece entre corchetes en todas las líneas de log de esa petición, así que un error que ve el usuario se puede localizar en el log buscando ese valor.
+
 ---
 
 <p align="center">🐾 ･ ･ ･ 🐾 ･ ･ ･ 🐾</p>
